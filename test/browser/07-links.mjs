@@ -71,8 +71,27 @@ if (await p.locator('input[name="MPass"]').count()) {
 
 const urls = new Map();   // url -> seed page that emitted it
 for (const seed of SEEDS) {
-  const resp = await p.goto(B + seed, { waitUntil: 'domcontentloaded' }).catch(() => null);
-  if (!resp) { rec(`seed page loads: ${seed}`, false, 'navigation failed'); continue; }
+  // Issue #1: mini/Default.asp intermittently hangs to the navigation timeout while every
+  // other page keeps serving. When a seed fails, capture what "navigation failed" never said:
+  // how long it hung, and whether a control URL answered at that same moment -- so a failure
+  // distinguishes "this page hung" (the issue) from "the server is wedged" (§32). One retry:
+  // a hang has never yet struck the same run twice, and a persistent one still fails loudly.
+  const t0 = Date.now();
+  let resp = await p.goto(B + seed, { waitUntil: 'domcontentloaded' }).catch(() => null);
+  let evidence = '';
+  if (!resp) {
+    const hungMs = Date.now() - t0;
+    const ctl = await p.evaluate(async () => {
+      const t = Date.now();
+      try { const r = await fetch('/Boards.asp', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+            return `${r.status} in ${Date.now() - t}ms`; }
+      catch { return `no answer in ${Date.now() - t}ms`; }
+    }).catch(() => 'probe unavailable');
+    evidence = `hung ${hungMs}ms; control /Boards.asp -> ${ctl}`;
+    console.log(`      (${seed} ${evidence}; retrying once)`);
+    resp = await p.goto(B + seed, { waitUntil: 'domcontentloaded' }).catch(() => null);
+  }
+  if (!resp) { rec(`seed page loads: ${seed}`, false, `navigation failed twice; first attempt ${evidence}`); continue; }
   if (resp.status() >= 400) { rec(`seed page loads: ${seed}`, false, `HTTP ${resp.status()}`); continue; }
   const found = await p.evaluate(() => {
     const out = new Set();
