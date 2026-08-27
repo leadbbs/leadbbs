@@ -212,7 +212,7 @@
 		If GBL_CHK_User <> "" and GetData(15,n) > 0 Then
 			%> <a href="Processor.asp?action=AddFriend&FriendName=<%=UrlEncode(GetTrueNameID(GetData(14,n),GetData(BoundNum,n),GetData(15,n)))%>&FriendNameID=<%=GetData(BoundNum-1,n)%>&b=<%=GBL_Board_ID%>&ID=<%=GetData(0,n)%>" onclick="return(a_msg(this,'<%Response.Write "AddFriend&FriendName=" & UrlEncode(GetTrueName(GetData(14,n),GetData(BoundNum,n)))%>&FriendNameID=<%=GetData(BoundNum-1,n)%>&SureFlag=1'));"><img src="../images/<%=GBL_DefineImage%>friend.gif" title="关注Ta" class="absmiddle" /></a><%
 		End If
-		If GetData(15,n) > 0 Then Response.Write "<a href=""" & DEF_BBS_HomeUrl & "User/SendMessage.asp?SdM_ToUser=" & urlencode(GetTrueNameID(GetData(14,n),GetData(BoundNum,n),GetData(15,n))) & "&sdM_ToUserID=" & GetData(BoundNum-1,n) & """ onclick=""return(sendprivatemsg(this,'" & DEF_BBS_HomeUrl & "'));""><img src=""../images/" & GBL_DefineImage & "message.GIF"" title=""给" & htmlencode(GetTrueName(GetData(14,n),GetData(BoundNum,n))) & "发消息"" class=""absmiddle"" /></a>"
+		If GetData(15,n) > 0 Then Response.Write "<a href=""" & DEF_BBS_HomeUrl & "User/SendMessage.asp?SdM_ToUser=" & urlencode(GetTrueNameID(GetData(14,n),GetData(BoundNum,n),GetData(15,n))) & "&sdM_ToUserID=" & GetData(BoundNum-1,n) & """ onclick=""return(sendprivatemsg(this,'" & DEF_InstallDir & "'));""><img src=""../images/" & GBL_DefineImage & "message.GIF"" title=""给" & htmlencode(GetTrueName(GetData(14,n),GetData(BoundNum,n))) & "发消息"" class=""absmiddle"" /></a>"
 		Response.Write "</span></li></ul>"
 		Response.Write "<ul class=""info_3 medal"">"
 		

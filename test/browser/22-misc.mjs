@@ -207,5 +207,33 @@ const stamp = Date.now().toString().slice(-6);
   }
 }
 
+// --- WAF portability: no page may put a path-relative ../ into a query string or AJAX body ---
+// The quick-login popup used to send dir=../ (the relative home prefix) from every subdirectory
+// page. Behind any WAF that runs the OWASP CRS -- BunkerWeb, Cloudflare, ModSecurity -- that
+// trips the path-traversal rule and the POST dies with 403 before reaching the forum; over
+// HTTP/2 the user just sees "Page error:" with no text. The emitters now pass DEF_InstallDir
+// (the absolute base) instead. Hrefs may stay relative -- browsers resolve those before the
+// wire -- so this asserts only what actually travels: query strings and pub_command params.
+{
+  const guestCtx = await br.newContext();
+  const g = await guestCtx.newPage();
+  await g.goto(`${B}/b/b.asp?B=100`, { waitUntil: 'domcontentloaded' });
+  const html = await g.content();
+  rec('no subdirectory page ships ../ inside a query or AJAX param',
+      !/[?&]dir=\.\.\/|'&dir=\.\.\//.test(html),
+      /[?&]dir=([^"'&<]*)/.exec(html) ? `login link dir=${/[?&]dir=([^"'&<]*)/.exec(html)[1]}` : 'no dir param found');
+  rec('the quick-login link passes the absolute base instead',
+      /[?&]dir=\//.test(html), 'dir=/');
+
+  // and the popup itself must still work with the absolute prefix
+  await g.locator('#head_top_loginform a', { hasText: '登录' }).first().click({ force: true }).catch(() => {});
+  await g.waitForTimeout(1500);
+  const popup = await g.locator('#anc_delbody').innerHTML().catch(() => '');
+  rec('clicking 登录 on a board page still renders the login popup',
+      /name="?user"?/.test(popup) && /name="?pass"?/.test(popup),
+      popup ? `popup ${popup.length} bytes with user+pass fields` : '(no popup content)');
+  await guestCtx.close();
+}
+
 await br.close();
 process.exit(summary('22-misc') ? 0 : 1);

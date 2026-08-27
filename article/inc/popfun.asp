@@ -65,7 +65,7 @@ Sub article_SiteHead(headString)
 if GBL_UserID = 0 Then
  %><ul class="list_line">
 		<li><a href="<%=DEF_BBS_HomeUrl%>user/<%=DEF_RegisterFile%>">注册</a></li>
-		<li><a href="<%=DEF_BBS_HomeUrl%>user/Login.asp" onclick="return(pub_command('登录',this,'anc_delbody','&dir=<%=DEF_BBS_HomeUrl%>'<%
+		<li><a href="<%=DEF_BBS_HomeUrl%>user/Login.asp" onclick="return(pub_command('登录',this,'anc_delbody','&dir=<%=DEF_InstallDir%>'<%
 		If GetBinarybit(DEF_Sideparameter,10) = 1 Then
 			response.write ",'',560,''"
 		end if%>));">登录</a></li>

@@ -1278,7 +1278,8 @@ Global_SiteHead%>
 <%If GBL_CHK_User = "" Then%>
 		<ul class="list_line">
 		<li><a href="<%=DEF_BBS_HomeUrl%>User/<%=DEF_RegisterFile%>">注册</a></li>
-		<li><a href="<%=DEF_BBS_HomeUrl%>User/Login.asp?dir=<%=DEF_BBS_HomeUrl%>" onclick="return(pub_command('登录',this,'anc_delbody','&dir=<%=DEF_BBS_HomeUrl%>'<%
+		<%' dir= must be the ABSOLUTE base (DEF_InstallDir): a literal ../ in a query string or POST body trips any WAF's path-traversal rule (BunkerWeb 403'd the quick login). Hrefs stay relative -- browsers resolve those before the wire. %>
+		<li><a href="<%=DEF_BBS_HomeUrl%>User/Login.asp?dir=<%=DEF_InstallDir%>" onclick="return(pub_command('登录',this,'anc_delbody','&dir=<%=DEF_InstallDir%>'<%
 		If GetBinarybit(DEF_Sideparameter,10) = 1 Then
 			response.write ",'',560,''"
 		end if
@@ -1328,7 +1329,7 @@ Else
 				</ul>
 				</div>
 			</div>
-			<a href="<%=DEF_BBS_HomeUrl%>User/Login.asp?R=Yes&dir=<%=DEF_BBS_HomeUrl%>" onclick="return(pub_command('重新登录',this,'anc_delbody','&R=Yes'));" class="head_relogin">重登录</a>
+			<a href="<%=DEF_BBS_HomeUrl%>User/Login.asp?R=Yes&dir=<%=DEF_InstallDir%>" onclick="return(pub_command('重新登录',this,'anc_delbody','&R=Yes'));" class="head_relogin">重登录</a>
 			<%
 			DisplayInfoBoxNavigate()
 		End If
@@ -1416,7 +1417,7 @@ If GBL_SiteHeadString = "" Then Response.Write ""
 	<%
 if DEF_mustDefaultStyle < 0 Then
 %>
-				<a href="<%=DEF_BBS_HomeUrl%>User/BoardStyle.asp?b=<%=GBL_Board_ID%>&dir=<%=DEF_BBS_HomeUrl%>" onclick="return(pub_command('选择风格',this,'anc_delbody',''));"><span class="head_item_title">风格</span></a>
+				<a href="<%=DEF_BBS_HomeUrl%>User/BoardStyle.asp?b=<%=GBL_Board_ID%>&dir=<%=DEF_InstallDir%>" onclick="return(pub_command('选择风格',this,'anc_delbody',''));"><span class="head_item_title">风格</span></a>
 <%
 end if
 				If CheckSupervisorUserName() = 1 Then

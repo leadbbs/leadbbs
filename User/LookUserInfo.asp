@@ -472,7 +472,7 @@ Function LookUserInfo
 
 			<%If GBL_CHK_User <> GBL_Name Then%>
 			<div class=value2><a href="../a/Processor.asp?action=AddFriend&FriendName=<%=UrlEncode(GetTrueName(GBL_Name,Tmp_TrueName))%>&FriendNameID=<%=GBL_ID%>" onclick="return(pub_msg(this,'anc_msgbody','&SureFlag=1'));"><img src="../images/<%=GBL_DefineImage%>friend.gif" alt="关注Ta" class="absmiddle" /></a></div>
-			<div class=value2><a href="SendMessage.asp?SdM_ToUser=<%=urlEncode(GetTrueNameID(GBL_Name,Tmp_TrueName,GBL_ID))%>&SdM_ToUserID=<%=GBL_ID%>" onclick="return(sendprivatemsg(this,'<%=DEF_BBS_HomeUrl%>'));"><img src="../images/<%=GBL_DefineImage%>message.gif" alt="关注Ta" class="absmiddle" /></a></div>
+			<div class=value2><a href="SendMessage.asp?SdM_ToUser=<%=urlEncode(GetTrueNameID(GBL_Name,Tmp_TrueName,GBL_ID))%>&SdM_ToUserID=<%=GBL_ID%>" onclick="return(sendprivatemsg(this,'<%=DEF_InstallDir%>'));"><img src="../images/<%=GBL_DefineImage%>message.gif" alt="关注Ta" class="absmiddle" /></a></div>
 			<%End If%>
 			<div class=value2><a href="<%=RW_User(GBL_ID,"more","","")%>">查看更多信息</a></div>
 			<%
