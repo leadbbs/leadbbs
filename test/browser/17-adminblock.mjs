@@ -7,7 +7,7 @@
 //
 // Verb driven end to end: blockdelete.
 import { B, rec, summary, browser, adminPage, db, dbNum, dbOne, dbRows,
-         httpGet, goTo } from './lib.mjs';
+         httpGet, goTo, ADMIN } from './lib.mjs';
 
 const br = await browser();
 const { page: p, ok: adminOk } = await adminPage(br);
@@ -143,16 +143,26 @@ async function runBatch(url, fill = {}) {
 }
 
 // ------------------------------------------------ 删除无发帖的旧用户 (destructive, but scoped)
-// Only users registered over a month ago with no posts qualify; every account this suite's
-// siblings create is newer than that, so this exercises the scan without eating test data.
+// Qualification is AnnounceNum = 0 AND OnlineTime < 100 AND registered over 30 days ago
+// (DeleteBlankUser.asp:83,99,107). The original check here asserted "nothing gets deleted",
+// which was only true while the fixture's zero-post users were under 30 days old -- the seed
+// is a frozen snapshot, and the day it crossed the threshold the app CORRECTLY deleted 116
+// of them and the suite went red (2026-08-27). Assert the invariant that does not age:
+// an account with posts or real online time can never qualify, whatever the date.
 {
+  const PROTECTED = 'SELECT count(*) FROM leadbbs_user WHERE AnnounceNum > 0 OR OnlineTime >= 100';
+  const keepBefore = await dbNum(p, PROTECTED);
   const before = await dbNum(p, 'SELECT count(*) FROM leadbbs_user');
   const r = await runBatch(`${BU}/UpdateUnderWritePrintColumn.asp?flag=DeleteBlankUser`);
   const after = await dbNum(p, 'SELECT count(*) FROM leadbbs_user');
+  const keepAfter = await dbNum(p, PROTECTED);
   rec('删除空用户 scans the user table and reports', /完成|100.00%|用户/.test(r.main),
       r.main.slice(0, 70));
-  rec('it does not delete accounts that do not qualify', after === before,
-      `leadbbs_user ${before} -> ${after}`);
+  rec('no account with posts or online time is ever deleted', keepAfter === keepBefore,
+      `protected ${keepBefore} -> ${keepAfter}; total ${before} -> ${after}` +
+      (after < before ? ` (${before - after} aged zero-post accounts lawfully removed)` : ''));
+  rec('the admin account survives the sweep',
+      (await dbNum(p, "SELECT count(*) FROM leadbbs_user WHERE UserName='" + ADMIN + "'")) === 1);
 }
 
 // ------------------------------------------------ 批量删除历史附件 (dflag=upload)

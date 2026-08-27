@@ -67,7 +67,12 @@ async function makeUser(name, pass) {
   const made = await makeUser(LCU, 'lcpass123');
   rec('throwaway account for the redeem test exists', made, LCU);
   if (made && ids.length) {
-    const card = await dbOne(p, "SELECT CardID FROM leadbbs_plug_card WHERE CardType=1 LIMIT 1");
+    // Redeem a card THIS RUN just made, not "any CardType=1 row": with no ORDER BY, that
+    // LIMIT 1 returned the oldest row -- a seeded card whose ExpiresDate (20260824) lapsed
+    // three weeks after the fixture was dumped, at which point redemption correctly did
+    // nothing and this suite went red (2026-08-27). ids[] holds the newest cards, created
+    // moments ago with 30-day validity, so this cannot age out.
+    const card = ids[0];
     const pts0 = Number(await dbOne(p, `SELECT Points FROM leadbbs_user WHERE UserName='${LCU}'`));
     await goTo(p, `${B}/plug-ins/LeadCard/Default.asp`);
     await p.fill('input[name="CardID"]', card).catch(()=>{});
