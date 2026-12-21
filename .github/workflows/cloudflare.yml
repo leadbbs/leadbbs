@@ -83,3 +83,14 @@ jobs:
           done
           node demo-browser.mjs "$DEMO_ORIGIN"
           echo "::notice::Live public forum navigation passed in Chromium."
+
+  measure:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[measure] ')
+    name: Compare guest page timings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node cloudflare/measure.mjs https://leadbbs-demo.ceiling-bustles-0g.workers.dev/ https://leadbbs.net/mini/default.asp
