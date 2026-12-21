@@ -25,9 +25,13 @@ two are ordinary maintenance.
 | | |
 |---|---|
 | Forum, user area, admin backend, CMS, plugins | working |
-| Test suite | 25 Playwright suites, 482 checks, green |
+| Test suite | 25 Playwright suites, [489 checks passed on local Workers](cloudflare/README.md#local-validation) |
 | Coverage | 93.5% of executable files, 54/54 `action=` verbs (measured — see [docs/coverage-gaps.md](docs/coverage-gaps.md)) |
 | QQ login, Alipay, outbound e-mail | **not working — see Limitations** |
+
+In a source checkout, the [local Cloudflare Workers port](cloudflare/README.md) runs
+AxonASP as WebAssembly with Durable Object SQLite and simulated R2. It uses disposable
+test data and requires no Cloudflare credentials.
 
 ## Quick start (release zip)
 

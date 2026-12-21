@@ -116,7 +116,7 @@ if (!tGood) {
     await p.goto(`${B}/a/a2.asp?B=100&ID=${host}`, { waitUntil: 'domcontentloaded' });
     await p.fill('input[name="Form_Title"]', 'Re batch fixture').catch(()=>{});
     await setEditorContent(p, 'reply created so the batch-select check has a post to tick');
-    await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
+    if (await p.locator('input[name="ForumNumber"]').count()) await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
     await Promise.all([
       p.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(()=>{}),
       p.locator('input[type="submit"]').first().click({ force: true }).catch(()=>{}),

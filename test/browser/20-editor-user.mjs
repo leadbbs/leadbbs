@@ -354,7 +354,7 @@ const stamp = Date.now().toString().slice(-6);
   await goTo(p, `${B}/a/a2.asp?B=100`);
   await p.locator('input[name="Form_Title"]').first().fill(`DelAtt ${stamp}`).catch(()=>{});
   await setEditorContent(p, `attachment to delete ${stamp}`);
-  await p.locator('input[name="ForumNumber"]').first().fill('1234').catch(()=>{});
+  if (await p.locator('input[name="ForumNumber"]').count()) await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
   const fi = await p.locator('input[type="file"]').count();
   if (fi > 0) await p.setInputFiles('input[type="file"]', '/tmp/del_att.gif').catch(()=>{});
   await Promise.all([

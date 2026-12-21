@@ -272,6 +272,11 @@ Function MySQL_BackupDir
 	MySQL_BackupDir = Server.MapPath(DEF_BBS_HomeUrl & "data/backup")
 End Function
 
+Function SQLBackupEngine()
+	SQLBackupEngine = "MySQL/MariaDB"
+	If IsSQLite() Then SQLBackupEngine = "SQLite"
+End Function
+
 Function SqlEscape(v)
 	If IsNull(v) Then
 		SqlEscape = "NULL"
@@ -284,6 +289,10 @@ Function SqlEscape(v)
 		End If
 	Else
 		Dim s : s = CStr(v)
+		If IsSQLite() Then
+			SqlEscape = "'" & Replace(s, "'", "''") & "'"
+			Exit Function
+		End If
 		s = Replace(s, "\", "\\")
 		s = Replace(s, "'", "\'")
 		s = Replace(s, Chr(13), "\r")
@@ -306,7 +315,11 @@ Sub Backup_MySQL
 	Dim Rs, tables(), nt
 	nt = -1
 	ReDim tables(500)
-	Set Rs = LDExeCute("SHOW TABLES", 0)
+	If IsSQLite() Then
+		Set Rs = LDExeCute("SELECT name FROM sqlite_schema WHERE type='table' AND " & SQLiteForumTables, 0)
+	Else
+		Set Rs = LDExeCute("SHOW TABLES", 0)
+	End If
 	Do While Not Rs.Eof
 		nt = nt + 1
 		tables(nt) = Rs(0) & ""
@@ -314,20 +327,26 @@ Sub Backup_MySQL
 	Loop
 	Rs.Close : Set Rs = Nothing
 
-	Response.Write "<p><br>开始备份 MySQL/MariaDB 数据库（共 " & (nt + 1) & " 张表）...<br>"
+	Response.Write "<p><br>开始备份 " & SQLBackupEngine() & " 数据库（共 " & (nt + 1) & " 张表）...<br>"
 
 	Dim S : Set S = Server.CreateObject("ADODB.Stream")
 	S.Type = 2 : S.Charset = "utf-8" : S.Open
-	S.WriteText "-- LeadBBS MySQL/MariaDB backup " & Now & VbCrLf
-	S.WriteText "SET NAMES utf8mb4;" & VbCrLf
-	S.WriteText "SET FOREIGN_KEY_CHECKS=0;" & VbCrLf & VbCrLf
+	S.WriteText "-- LeadBBS " & SQLBackupEngine() & " backup " & Now & VbCrLf
+	If Not IsSQLite() Then
+		S.WriteText "SET NAMES utf8mb4;" & VbCrLf
+		S.WriteText "SET FOREIGN_KEY_CHECKS=0;" & VbCrLf & VbCrLf
+	End If
 
 	Dim i, RsC, RsD, line, j, nc, rows
 	For i = 0 To nt
 		S.WriteText "-- ---------- Table `" & tables(i) & "` ----------" & VbCrLf
 		S.WriteText "DROP TABLE IF EXISTS `" & tables(i) & "`;" & VbCrLf
-		Set RsC = LDExeCute("SHOW CREATE TABLE `" & tables(i) & "`", 0)
-		If Not RsC.Eof Then S.WriteText (RsC(1) & "") & ";" & VbCrLf
+		If IsSQLite() Then
+			Set RsC = LDExeCute("SELECT name,sql FROM sqlite_schema WHERE type='table' AND name=" & SqlEscape(tables(i)), 0)
+		Else
+			Set RsC = LDExeCute("SHOW CREATE TABLE `" & tables(i) & "`", 0)
+		End If
+		If Not RsC.Eof Then S.WriteText RsC(1) & ";" & VbCrLf
 		RsC.Close : Set RsC = Nothing
 
 		Set RsD = LDExeCute("SELECT * FROM `" & tables(i) & "`", 0)
@@ -348,7 +367,24 @@ Sub Backup_MySQL
 		S.WriteText VbCrLf
 		Response.Write "&nbsp;&nbsp;" & tables(i) & " (" & rows & " 行)<br>"
 	Next
-	S.WriteText "SET FOREIGN_KEY_CHECKS=1;" & VbCrLf
+	If IsSQLite() Then
+		Set Rs = LDExeCute("SELECT sql FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL AND tbl_name IN (SELECT name FROM sqlite_schema WHERE type='table' AND " & SQLiteForumTables & ")", 0)
+		Do While Not Rs.Eof
+			S.WriteText Rs(0) & ";" & VbCrLf
+			Rs.MoveNext
+		Loop
+		Rs.Close
+		Set Rs = LDExeCute("SELECT name,seq FROM sqlite_sequence WHERE " & SQLiteForumTables, 0)
+		Do While Not Rs.Eof
+			S.WriteText "DELETE FROM sqlite_sequence WHERE name=" & SqlEscape(Rs(0)) & ";" & VbCrLf
+			S.WriteText "INSERT INTO sqlite_sequence VALUES(" & SqlEscape(Rs(0)) & "," & SqlEscape(Rs(1)) & ");" & VbCrLf
+			Rs.MoveNext
+		Loop
+		Rs.Close
+		Set Rs = Nothing
+	Else
+		S.WriteText "SET FOREIGN_KEY_CHECKS=1;" & VbCrLf
+	End If
 	S.SaveToFile fpath, 2
 	S.Close : Set S = Nothing
 
@@ -365,7 +401,7 @@ End Sub
 
 Function DisplayMySQLForm
 	%>
-	<p>将当前 MySQL/MariaDB 数据库导出为一个 SQL 文件（含建表语句与数据），可下载到本地保存或用于恢复。<br>
+	<p>将当前 <%=SQLBackupEngine()%> 数据库导出为一个 SQL 文件（含建表语句与数据），可下载到本地保存或用于恢复。<br>
 	备份文件保存在服务器的 <b>data/backup/</b> 目录下。<br>
 	<font color=red class=redfont>请在备份后及时下载并删除服务器上的备份文件，以防被恶意下载。</font>
 	<p>

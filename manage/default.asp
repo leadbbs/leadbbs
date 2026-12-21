@@ -358,6 +358,8 @@ Sub Update_CheckVersion
 		GBL_UpdateVersion = cCur(GBL_LeadBBS_Setup_Data(2,0))
 	End If
 	
+	' Neither SQLite test host provides the legacy MSXML 3 updater.
+	If IsSQLite() Then Exit Sub
 Const NetFlag = 1
 Const NetUrl = "http://update.u1.leadbbs.com/"
 Const NativeDir = "Download/"

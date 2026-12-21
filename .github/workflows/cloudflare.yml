@@ -2,61 +2,54 @@ name: Cloudflare staging
 
 on:
   workflow_dispatch:
+  # GitHub only registers manual workflows from the default branch. Allow an
+  # explicit staging request on the isolated M7 branch before it is merged.
   push:
     branches: [ci/leadbbs-worker-m7]
-    paths: [.github/workflows/cloudflare.yml]
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: leadbbs-cloudflare-staging
   cancel-in-progress: false
 
 jobs:
-  access:
-    name: Verify Workers and R2 access
+  stage:
+    if: >-
+      github.repository_id == '1311941781' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[stage] ')))
+    name: Build, deploy and test private staging
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
     steps:
-      - name: Verify the staging account without changing resources
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-fund --no-audit
+      - name: Build AxonASP from the pinned source
+        run: npm run build
+      - name: Check ASP, sessions and SQLite-only uploads
+        run: npm run check
+      - name: Test the sanitized Wrangler bundle in workerd
+        run: npm run stage:check
+      - name: Deploy and smoke-test the isolated Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        shell: python
-        run: |
-          import json, os, re, urllib.error, urllib.request
-          account = os.environ['CLOUDFLARE_ACCOUNT_ID'].strip()
-          token = os.environ['CLOUDFLARE_API_TOKEN'].strip()
-          def error(message):
-              print('::error::' + message)
-          if not token or not re.fullmatch(r'[0-9a-fA-F]{32}', account):
-              error('Check CLOUDFLARE_API_TOKEN.' if not token else 'CLOUDFLARE_ACCOUNT_ID must be a 32-character account ID.')
-              raise SystemExit(1)
-          failures = 0
-          for product, path in [('Workers', 'workers/scripts'), ('R2', 'r2/buckets'), ('workers.dev', 'workers/subdomain')]:
-              req = urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/' + account + '/' + path,
-                                           headers={'Authorization': 'Bearer ' + token})
-              try:
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      data = json.load(response)
-              except urllib.error.HTTPError as exc:
-                  try:
-                      codes = [int(item['code']) for item in json.load(exc)['errors']]
-                  except (KeyError, ValueError, TypeError):
-                      codes = []
-                  error(f'{product} returned HTTP {exc.code}, Cloudflare codes {codes}. Check permissions and service activation.')
-                  failures += 1
-                  continue
-              except (OSError, ValueError) as exc:
-                  error(f'{product} request failed ({type(exc).__name__}).')
-                  failures += 1
-                  continue
-              if not data.get('success'):
-                  error(f'{product} access check failed.')
-                  failures += 1
-              elif product == 'workers.dev' and not data['result'].get('subdomain'):
-                  error('Set up a workers.dev subdomain in the Cloudflare dashboard.')
-                  failures += 1
-              else:
-                  print(f'::notice::{product} access verified.')
-          raise SystemExit(bool(failures))
+        run: node stage-deploy.mjs

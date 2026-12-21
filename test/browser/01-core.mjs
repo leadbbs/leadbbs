@@ -25,7 +25,7 @@ const before = await dbNum(page, 'SELECT count(*) FROM leadbbs_announce');
 await goTo(page, `${B}/a/a2.asp?B=100`, { waitUntil:'domcontentloaded' });
 await page.fill('input[name="Form_Title"]', 'Topic ' + mark).catch(e=>rec('post: title field', false, e.message));
 await setEditorContent(page, 'Body of ' + mark + ' typed through the browser.');
-await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
+if (await page.locator('input[name="ForumNumber"]').count()) await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
 await Promise.all([
   page.waitForNavigation({ waitUntil:'domcontentloaded' }).catch(()=>{}),
   page.locator('input[type="submit"]').first().click({ force:true }).catch(e=>rec('post: click submit', false, e.message)),
@@ -54,7 +54,7 @@ if (tid) {
   await goTo(page, `${B}/a/a2.asp?B=100&ID=${tid}`, { waitUntil:'domcontentloaded' });
   await page.fill('input[name="Form_Title"]', 'Re ' + mark).catch(()=>{});
   await setEditorContent(page, 'Reply body ' + mark);
-  await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
+  if (await page.locator('input[name="ForumNumber"]').count()) await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
   await Promise.all([
     page.waitForNavigation({ waitUntil:'domcontentloaded' }).catch(()=>{}),
     page.locator('input[type="submit"]').first().click({ force:true }).catch(()=>{}),
@@ -92,7 +92,7 @@ if (tid) {
     rec('the topic page hands its reply form a plain integer id',
         idField.length > 0 && /^\d+$/.test(idField[0]), `hidden ID=${idField[0] || '(none)'}`);
     await setEditorContent(page, 'Reply body ' + mark2);
-    await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
+    if (await page.locator('input[name="ForumNumber"]').count()) await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
     await Promise.all([
       page.waitForNavigation({ waitUntil:'domcontentloaded' }).catch(()=>{}),
       page.locator('#LeadBBSFm input[name="submit2"]').first().click({ force:true }).catch(()=>{}),

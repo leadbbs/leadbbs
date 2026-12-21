@@ -6,7 +6,7 @@
 // the page prints or the data the job was supposed to correct.
 //
 // Verb driven end to end: blockdelete.
-import { B, rec, summary, browser, adminPage, db, dbNum, dbOne, dbRows,
+import { B, SQLITE, rec, summary, browser, adminPage, db, dbNum, dbOne, dbRows,
          httpGet, goTo, ADMIN } from './lib.mjs';
 
 const br = await browser();
@@ -96,7 +96,7 @@ async function runBatch(url, fill = {}) {
   // RootMaxID = max(ID) of those. Assert exactly that, over the whole table.
   const bad = await dbNum(p,
     'SELECT count(*) FROM leadbbs_announce T WHERE T.ParentID=0 AND T.ChildNum <> ' +
-    'GREATEST((SELECT count(*) FROM leadbbs_announce C WHERE C.RootIDBak=T.RootIDBak)-1,0)');
+    '(SELECT CASE WHEN count(*)>1 THEN count(*)-1 ELSE 0 END FROM leadbbs_announce C WHERE C.RootIDBak=T.RootIDBak)');
   rec("after the repair every topic's reply count is right", bad === 0,
       `${bad} topic(s) still disagree`);
   const badMax = await dbNum(p,
@@ -120,7 +120,7 @@ async function runBatch(url, fill = {}) {
   const locs = (map.body.match(/<loc>/g) || []).length;
   const roots = await dbNum(p, 'SELECT count(*) FROM leadbbs_announce WHERE ParentID=0');
   rec('the sitemap lists the forum\'s topics as real, single-slashed URLs',
-      locs > 0 && locs <= roots && map.body.includes('/a/a.asp') && !/9596\/\//.test(map.body),
+      locs > 0 && locs <= roots && map.body.includes('/a/a.asp') && !/:\d+\/\//.test(map.body),
       `${locs} <loc> entries for ${roots} topics, ${map.body.length} bytes`);
 }
 
@@ -224,12 +224,13 @@ async function runBatch(url, fill = {}) {
   await goTo(p, `${B}/manage/Database/TableInfo.asp?tb=LeadBBS_Announce`);
   const txt = await p.locator('body').innerText();
   const rows = await dbNum(p, 'SELECT count(*) FROM leadbbs_announce');
-  const cols = await dbNum(p,
-    "SELECT count(*) FROM information_schema.columns WHERE table_schema='leadbbs' AND table_name='leadbbs_announce'");
+  const cols = await dbNum(p, SQLITE
+    ? "SELECT count(*) FROM pragma_table_info('leadbbs_announce')"
+    : "SELECT count(*) FROM information_schema.columns WHERE table_schema='leadbbs' AND table_name='leadbbs_announce'");
   const shown = await p.locator('table.frame_table tr').count();
-  rec('TableInfo describes the real MariaDB table', txt.includes('leadbbs_announce') &&
-      txt.includes('InnoDB') && shown === cols,
-      `${shown} columns shown, information_schema says ${cols}`);
+  rec('TableInfo describes the real database table', txt.includes('leadbbs_announce') &&
+      txt.includes(SQLITE ? 'SQLite' : 'InnoDB') && shown === cols,
+      `${shown} columns shown, database metadata says ${cols}`);
   rec('TableInfo reports the real row count', txt.includes(`现有的行数：${rows}`) ||
       new RegExp(`现有的行数：${Math.max(0, rows - 30)}`).test(txt),
       `page vs db rows=${rows}`);

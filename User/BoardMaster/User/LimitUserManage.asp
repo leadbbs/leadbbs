@@ -1312,7 +1312,7 @@ Function DeleteForbidIPandUser
 	Dim ExpiresTime
 	ExpiresTime = GetTimeValue(year(DEF_Now) & "-" & Month(DEF_Now) & "-" & Day(DEF_Now))
 	Dim Rs
-	Set Rs = LDExeCute("Select T2.ID,T2.UserLimit,T2.UserName,T1.Assort from LeadBBS_SpecialUser as T1 Left join LeadBBS_User As T2 on T1.UserID=T2.ID where T1.ExpiresTime>0 and T1.ExpiresTime<" & ExpiresTime,0)
+	Set Rs = LDExeCute("Select T2.ID,T2.UserLimit,T2.UserName,T1.Assort from LeadBBS_SpecialUser as T1 Inner join LeadBBS_User As T2 on T1.UserID=T2.ID where T1.ExpiresTime>0 and T1.ExpiresTime<" & ExpiresTime,0)
 	If Rs.Eof Then
 		DeleteForbidIPandUser = 1
 		Response.Write "<div class=value2>无任何到期的特殊用户，不需要更新．</div>"
@@ -1370,7 +1370,7 @@ Function DeleteForbidIPandUser
 	Rs.Close
 	Set Rs = Nothing
 	Response.Write "<div class=value2><span Class=greenfont>到期特殊用户更新完成．</span></div>"
-	Set Rs = LDExeCute("Delete From LeadBBS_ForbidIP where ExpiresTime>0 and ExpiresTime<" & ExpiresTime,0)
+	Call LDExeCute("Delete From LeadBBS_ForbidIP where ExpiresTime>0 and ExpiresTime<" & ExpiresTime,1)
 	Response.Write "<div class=value2><span class=greenfont>开启到期的被屏蔽ＩＰ地址已经成功完成．</span></div>"
 	DeleteForbidIPandUser = 1
 

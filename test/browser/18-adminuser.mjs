@@ -128,7 +128,7 @@ const MB = `${B}/manage/ForumBoard`;
 {
   const before = await dbNum(p, 'SELECT count(*) FROM leadbbs_forbidip');
   const stillValid = await dbNum(p,
-    'SELECT count(*) FROM leadbbs_forbidip WHERE ExpireTime=0 OR ExpireTime > 20260725000000');
+    'SELECT count(*) FROM leadbbs_forbidip WHERE ExpiresTime=0 OR ExpiresTime > 20260725000000');
   await goTo(p, `${MU}/DeleteForbidIPandUser.asp`);
   const txt = await p.locator('body').innerText();
   rec('the expiry-cleanup page explains exactly what it will release',
@@ -139,6 +139,8 @@ const MB = `${B}/manage/ForumBoard`;
     p.locator('input[type="submit"]').first().click({ force: true }),
   ]);
   await p.waitForTimeout(1200);
+  rec('the admin expiry sweep completes',
+      (await p.locator('body').innerText()).includes('已经成功解除所有到期的特殊用户'));
   const after = await dbNum(p, 'SELECT count(*) FROM leadbbs_forbidip');
   rec('it keeps every block that has not expired yet', after >= stillValid,
       `leadbbs_forbidip ${before} -> ${after}, ${stillValid} unexpired`);
@@ -323,14 +325,16 @@ const MB = `${B}/manage/ForumBoard`;
   const txt = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
   rec('MakeBoardList recounts every board', /完成|修复/.test(txt), txt.slice(0, 60));
   // the whole point: each board's cached counters now agree with leadbbs_announce
+  // LowerBoard is a VARCHAR. MariaDB coerces '' to 0 in numeric comparisons,
+  // but SQLite uses string equality here. Select the actual leaf values.
   const badBoards = await dbNum(p,
-    'SELECT count(*) FROM leadbbs_boards B WHERE B.LowerBoard=0 AND B.AnnounceNum <> ' +
+    "SELECT count(*) FROM leadbbs_boards B WHERE B.LowerBoard IN ('', '0') AND B.AnnounceNum <> " +
     '(SELECT count(*) FROM leadbbs_announce A WHERE A.BoardID=B.BoardID)');
   rec('every leaf board\'s post counter matches the posts table', badBoards === 0,
       `${badBoards} board(s) still disagree`);
   // and the board page a reader opens prints those recounted numbers in its header
   const anyBoard = await dbRows(p,
-    'SELECT BoardID,TopicNum,AnnounceNum FROM leadbbs_boards WHERE LowerBoard=0 AND AnnounceNum>0 LIMIT 1');
+    "SELECT BoardID,TopicNum,AnnounceNum FROM leadbbs_boards WHERE LowerBoard IN ('', '0') AND AnnounceNum>0 LIMIT 1");
   if (!anyBoard.length) {
     rec('the board page shows the recounted totals', false, 'no board with posts');
   } else {

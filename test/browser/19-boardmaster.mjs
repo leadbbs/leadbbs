@@ -169,6 +169,8 @@ rec('created a throwaway member to moderate', !!victimId, `${victim} id=${victim
     ]);
     await p.waitForTimeout(1200);
   }
+  rec('action=clear completes the expiry sweep',
+      (await p.locator('body').innerText()).includes('已经成功解除所有到期的特殊用户'));
   const kept = await dbNum(p, 'SELECT count(*) FROM leadbbs_forbidip');
   rec('action=clear leaves the unexpired blocks alone', kept <= after,
       `leadbbs_forbidip now ${kept}`);
@@ -259,6 +261,8 @@ rec('created a throwaway member to moderate', !!victimId, `${victim} id=${victim
     ]);
     await p.waitForTimeout(1200);
   }
+  rec('the standalone moderator expiry sweep completes',
+      (await p.locator('body').innerText()).includes('已经成功解除所有到期的特殊用户'));
   const now = await dbNum(p, 'SELECT count(*) FROM leadbbs_forbidip');
   rec('the moderator expiry sweep keeps every unexpired block', now >= kept,
       `${now} rows, ${kept} unexpired`);

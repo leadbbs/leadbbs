@@ -1,0 +1,18 @@
+{
+  "name": "leadbbs-workers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash build.sh",
+    "dev": "node dev.mjs",
+    "test": "bash test.sh",
+    "probe": "bash build.sh --probe",
+    "check": "node host/test.mjs && node fs/test.mjs",
+    "stage:check": "python3 bundle.py --stage && wrangler deploy --config wrangler.stage.json --dry-run --outdir .stage/dist && node stage-test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261216.0",
+    "playwright": "1.66.1",
+    "wrangler": "4.176.0"
+  }
+}

@@ -7,6 +7,9 @@ Response.CacheControl = "no-cache"
 
 const DEF_NeedAnswer = 1
 
+' Worker storage also holds private filesystem and platform tables.
+Const SQLiteForumTables = "(name GLOB 'leadbbs_*' OR name GLOB 'article_*' OR name GLOB 'plug_*' OR name='hbtrigger_englishnews')"
+
 Dim DEF_pageHeader : DEF_pageHeader = "<" & "%" & "@ LANGUAGE=" & "VBScript CodePage=65001%" & ">" & VbCrLf & "<" & "%Response.Charset = ""utf-8""%" & ">"
 
 Sub displayVerifycode

@@ -479,7 +479,7 @@ End Sub
 Sub GetAncUploaInfo
 
 	Dim Rs
-	Set Rs = LDExeCute("Select top 100 ID,UserID,PhotoDir,SPhotoDir,ndatetime,FileType,FileName,FileSize,Info,AnnounceID,BoardID from " & UploadTable & " where AnnounceID=" & LMT_Upload_ExtendID,0)
+	Set Rs = LDExeCute(sql_select("select ID,UserID,PhotoDir,SPhotoDir,ndatetime,FileType,FileName,FileSize,Info,AnnounceID,BoardID from " & UploadTable & " where AnnounceID=" & LMT_Upload_ExtendID,100),0)
 	If Not Rs.Eof Then
 		UploadListData = Rs.GetRows(-1)
 		UploadListNum = Ubound(UploadListData,2) + 1
