@@ -116,6 +116,7 @@ export default {
       headers.set('Cache-Control', 'public, max-age=3600');
       response = new Response(asset.body, {headers});
     } else return denied();
+    if (env.VERSION?.tag) response.headers.set('X-Demo-Version', env.VERSION.tag);
     return request.method === 'HEAD' ? new Response(null, {headers:response.headers}) : response;
   }
 };

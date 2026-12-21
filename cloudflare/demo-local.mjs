@@ -10,7 +10,7 @@ for (const [name,type] of [['forum.wasm','CompiledWasm'], ['private.bin','Data']
 }
 const mf = new Miniflare(convertV4MiniflareOptions({
   host:'127.0.0.1', port: Number(process.env.PORT || 0),
-  compatibilityDate:'2026-04-01', modules,
+  compatibilityDate:'2026-04-01', modules, bindings:{VERSION:{tag:'local'}},
   durableObjects:{FORUM:{className:'Forum',useSQLite:true}},
   assets:{directory:'.stage/demo-assets',binding:'ASSETS',run_worker_first:true,routerConfig:{has_user_worker:true}}
 }));
@@ -20,7 +20,7 @@ try {
     console.log(base.href);
     await new Promise(resolve => process.on('SIGTERM',resolve));
   } else {
-    await browse(base);
+    await browse(base, {fresh:true});
   }
 } finally {
   await mf.dispose();

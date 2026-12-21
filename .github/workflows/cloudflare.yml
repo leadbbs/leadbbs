@@ -37,6 +37,7 @@ jobs:
       PUBLIC_DEMO: ${{ inputs.target == 'demo' || startsWith(github.event.head_commit.message, '[demo] ') }}
       WRANGLER_SEND_METRICS: 'false'
       WRANGLER_HIDE_BANNER: 'true'
+      DEMO_TAG: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,10 +78,6 @@ jobs:
         env:
           DEMO_ORIGIN: ${{ steps.deploy.outputs.url }}
         run: |
-          for attempt in {1..8}; do
-            if curl --silent --fail --max-time 30 "$DEMO_ORIGIN/demo.css" -o /dev/null; then break; fi
-            sleep 4
-          done
           node measure.mjs "$DEMO_ORIGIN"
           node demo-browser.mjs "$DEMO_ORIGIN"
           echo "::notice::Live public forum navigation passed in Chromium."

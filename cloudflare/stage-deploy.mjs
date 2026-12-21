@@ -33,7 +33,7 @@ function deploy(password) {
     const secrets = join(dir, 'secrets.json');
     if (!demo) writeFileSync(secrets, JSON.stringify({STAGING_TOKEN: password}), {mode: 0o600});
     const result = spawnSync('node_modules/.bin/wrangler', [
-      'deploy', '--config', configFile, ...(demo ? [] : ['--secrets-file', secrets])
+      'deploy', '--config', configFile, ...(demo ? ['--tag', process.env.DEMO_TAG] : ['--secrets-file', secrets])
     ], {encoding: 'utf8', timeout: 240000, env: {
       ...process.env, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token,
       WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', NO_COLOR: '1'
@@ -57,6 +57,7 @@ function deploy(password) {
 }
 
 async function main() {
+  if (demo && !/^\d+-\d+$/.test(process.env.DEMO_TAG)) throw new Error('Missing deployment tag.');
   if (process.env.GITHUB_REPOSITORY_ID !== '1311941781' || name !== (demo ? 'leadbbs-demo' : 'leadbbs-staging-1311941781') ||
       !token || !/^[a-f0-9]{32}$/i.test(account)) throw new Error('Check the repository, account ID and API token.');
   const {subdomain} = await workers('subdomain');

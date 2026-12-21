@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
-export async function browse(base) {
+export async function browse(base, {fresh = false} = {}) {
   const url = new URL(base);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   assert.ok(url.protocol === 'https:' || (local && url.protocol === 'http:'),
@@ -41,6 +41,7 @@ export async function browse(base) {
       const timing = page.locator('.pagebottom .createtime');
       assert.ok(await timing.isVisible(), name + ' has no visible processing time');
       assert.match(await timing.innerText(), /Page created in [0-9]+[.,][0-9]{4} seconds with [1-9][0-9]* queries\./);
+      assert.match(await timing.innerText(), /Worker round trip: \d+ ms/);
       const posts = await page.locator('form[method="post" i], [formmethod="post" i]').count();
       assert.equal(posts, 0, name + ' exposes a posting form');
       assert.equal(failures.size, 0, name + ' failed checks: ' + [...failures].join(', '));
@@ -60,7 +61,11 @@ export async function browse(base) {
       return checkPage(name);
     }
 
-    await page.goto(url.href);
+    const home = await page.goto(url.href);
+    if (fresh) {
+      assert.equal(home.headers()['x-demo-version'], 'local');
+      assert.equal(home.headers()['x-asp-program'], 'precompiled');
+    }
     await checkPage('Board list');
     const board = await follow('/b/b.asp?B=100', 'sample board');
     assert.ok(board.includes('Welcome to LeadBBS'), 'Missing discussion title on board');
