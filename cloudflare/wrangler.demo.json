@@ -5,7 +5,9 @@
   "compatibility_date": "2026-04-01",
   "workers_dev": true,
   "preview_urls": false,
-  "version_metadata": {"binding": "VERSION"},
+  "version_metadata": {
+    "binding": "VERSION"
+  },
   "assets": {
     "directory": ".stage/demo-assets",
     "binding": "ASSETS",
@@ -28,7 +30,8 @@
     }
   ],
   "vars": {
-    "STAGING_PROJECT": "leadbbs/leadbbs-public-1311941781"
+    "STAGING_PROJECT": "leadbbs/leadbbs-public-1311941781",
+    "OWNER_SETUP_HASH": "ba3c11b7822f5e0ae35467e48157908538cbcc369d0a04e1ff9a4c359a463f40"
   },
   "observability": {
     "enabled": false

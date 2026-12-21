@@ -8,7 +8,7 @@ on:
         options: [staging, demo]
         default: staging
         required: true
-        description: Private staging or public read-only demo
+        description: Private staging or single-owner public site
   # GitHub only registers manual workflows from the default branch. Allow an
   # explicit staging request on the isolated M7 branch before it is merged.
   push:
@@ -80,4 +80,5 @@ jobs:
         run: |
           node measure.mjs "$DEMO_ORIGIN"
           node demo-browser.mjs "$DEMO_ORIGIN"
+          node owner-live.mjs
           echo "::notice::Live public forum navigation passed in Chromium."

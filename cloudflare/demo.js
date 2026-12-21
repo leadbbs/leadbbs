@@ -1,35 +1,109 @@
-// Public, read-only guest demo. Separate script, object namespace and database.
-// Only three fixed requests ever reach ASP. No visitor input reaches the VM.
-import {ForumBase, routeForum} from './forum.js';
-import {seedDemoTopic, title, topic, miniTopic, topicLinks} from './demo-topic.js';
+// Guests see sanitized ASP views. The Durable Object handles authentication
+// before it lets the only owner use the native editor and control panel.
+import {ForumBase} from './forum.js';
+import {title, topic, miniTopic, topicLinks} from './demo-topic.js';
+import {seedOwner} from './owner-seed.js';
+import {authPage,initAuth,ownerSession} from './owner-auth.js';
+import {nativeRoute,nativeResponse,allowedNativeRequest} from './owner-routes.js';
 import bundle from './.stage/private.bin';
 import fixture from './.stage/seed.txt';
 
-export class Forum extends ForumBase {
-  constructor(ctx, env) {
-    super(ctx, env, bundle, fixture, seedDemoTopic);
-  }
-
-  async serve(request) {
-    // One anonymous reader for all renders. This cookie stays inside the object.
-    if (this.session) request = new Request(request, {headers: {cookie: this.session}});
-    const response = await super.serve(request);
-    for (const cookie of response.headers.getSetCookie()) {
-      const match = cookie.match(/^ASPSESSIONID=[A-Z]{24}/);
-      if (match) this.session = match[0];
-    }
-    return response;
-  }
-}
-
-const stylesheet = '/demo.css?v=2';
+const stylesheet = '/demo.css?v=3';
 const board = '/b/b.asp?B=100';
 const pages = new Map([
-  ['/', '/Boards.asp'], ['/boards.asp', '/Boards.asp'],
-  [board.toLowerCase(), board], [topic.toLowerCase(), topic],
+  ['/', '/Boards.asp'], ['/boards.asp', '/Boards.asp'], ['/default.asp','/Boards.asp'],
   [miniTopic.toLowerCase(), topic], ['/a/a.asp?b=100&id=1', topic],
   ['/mini/default.asp', '/Boards.asp'], ['/mini/default.asp?action=b&b=100', board]
 ]);
+
+// Build the query afresh. Only numeric board, topic and page identifiers
+// are ever forwarded to the public ASP views.
+function readPage(key) {
+  if (pages.has(key)) return pages.get(key);
+  const m = /^\/(a\/a|b\/b)\.asp\?b=([1-9]\d{0,9})(?:&id=([1-9]\d{0,9}))?(?:&page=([1-9]\d{0,4}))?(?:&lastpage=1)?$/.exec(key);
+  if (!m || (m[1] === 'a/a') !== Boolean(m[3])) return;
+  return '/' + m[1] + '.asp?B=' + m[2] + (m[3] ? '&ID='+m[3] : '') + (m[4] ? '&page='+m[4] : '');
+}
+
+export class Forum extends ForumBase {
+  constructor(ctx, env) {
+    super(ctx,env,bundle,fixture,sql => {
+      seedOwner(sql);
+      initAuth(sql,env.OWNER_SETUP_HASH);
+    });
+    this.pruneSessions();
+  }
+
+  pruneSessions() {
+    const sql = this.ctx.storage.sql;
+    const active = sql.exec('SELECT asp FROM owner_auth WHERE expires>?',Date.now()).toArray()[0]?.asp;
+    for (const {name} of sql.exec("SELECT name FROM lead_fs WHERE path GLOB '/sessions/*.g3ses'").toArray()) {
+      if (name !== '/sessions/'+active+'.g3ses' && name !== '/sessions/'+this.guest+'.g3ses') {
+        this.vfs.removeSession(name);
+      }
+    }
+  }
+
+  async serve(request) {
+    const url = new URL(request.url);
+    const storage = this.ctx.storage;
+    const sql = storage.sql;
+    const session = await ownerSession(request,sql);
+    if (url.pathname.startsWith('/owner/')) {
+      const response = await authPage(request,storage,session);
+      if (response.status === 303 && request.method === 'POST') this.pruneSessions();
+      return response;
+    }
+    const ownerRoute = nativeRoute(url);
+    if (ownerRoute && !session) return denied();
+    const path = readPage((url.pathname+url.search).toLowerCase());
+    if (!ownerRoute && !path) return denied();
+    if (path?.startsWith('/a/')) {
+      const ids = new URL(path,url).searchParams;
+      if (!sql.exec('SELECT 1 FROM leadbbs_announce WHERE BoardID=? AND ID=? AND ParentID=0',
+          +ids.get('B'),+ids.get('ID')).toArray().length) return denied();
+    }
+    const headers = new Headers();
+    if (ownerRoute) {
+      // This value is unique to the SQLite instance. ASP validates it
+      // through CheckPass and still enforces the configured supervisor.
+      const {Pass} = sql.exec("SELECT Pass FROM leadbbs_user WHERE ID=1 AND UserName='wool'").one();
+      headers.set('X-Forum-Owner',Pass);
+      headers.set('X-Forum-Client-IP','192.0.2.2');
+      if (session.asp) headers.set('Cookie','ASPSESSIONID=' + session.asp);
+      if (request.headers.has('Content-Type')) headers.set('Content-Type',request.headers.get('Content-Type'));
+      headers.set('Referer',url.origin+'/');
+    } else {
+      headers.set('X-Forum-Client-IP','192.0.2.1');
+      if (this.guest) headers.set('Cookie','ASPSESSIONID=' + this.guest);
+    }
+    const target = ownerRoute ? url : new URL(path,'https://leadbbs.net');
+    const result = await super.serve(new Request(target, {
+      method:ownerRoute ? request.method : 'GET', headers, body:request.body
+    }));
+    for (const cookie of result.headers.getSetCookie()) {
+      const id = cookie.match(/^ASPSESSIONID=([A-Z]{24})/)?.[1];
+      if (!id) continue;
+      if (ownerRoute) sql.exec('UPDATE owner_auth SET asp=? WHERE session=?',id,session.session);
+      else this.guest = id;
+    }
+    if (ownerRoute) return nativeResponse(result,url);
+    if (session) result.headers.set('X-Forum-Signed-In','1');
+    return result;
+  }
+}
+
+function nav(path, signedIn) {
+  const params = new URL(path,'https://leadbbs.net').searchParams;
+  const b = params.get('B') || '100';
+  const id = params.get('ID');
+  const forum = '<nav><a href="/">LeadBBS 论坛</a>　›　<a href="/b/b.asp?B='+b+'">版面</a></nav>';
+  if (!signedIn) return forum + '<a href="/owner/login">登录</a>';
+  return forum + '<nav class="owner-actions"><a href="/a/a2.asp?B='+b+'">发新帖</a>' +
+    (id ? '<a href="/a/a2.asp?B='+b+'&amp;ID='+id+'">回复</a><a href="/a/EditAnnounce.asp?B='+b+'&amp;ID='+id+'">编辑</a>' : '') +
+    '<a href="/manage/default.asp">管理中心</a><a href="/owner/password">wool</a><a href="/owner/logout">退出</a></nav>';
+}
+
 const common = {
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex, nofollow',
@@ -48,7 +122,7 @@ function render(response, path, elapsed) {
   const rewriter = new HTMLRewriter();
   for (const selector of [
     'script', 'iframe', 'form', 'input', 'button', 'textarea', 'select', 'object',
-    'embed', 'base', 'meta', '.head_sty', '.a_post_image', '.j_page', '.layer_iteminfo',
+    'embed', 'base', 'meta', '.head_sty', '.a_post_image', '.layer_iteminfo',
     '.layer_onclickitem', '.a_topicad', '.ld_share', '.a_box_list', '.a_floor .layerico',
     '.a_ancinfo a', '.layerico', '.b_edit_boardinfo', '.post', '.elist', '.bottom_ad',
     '.return_top_layout', '.content_side_box:first-child', '.b_assort .clicktext',
@@ -61,8 +135,16 @@ function render(response, path, elapsed) {
         if (/^on|^target$|^srcset$/i.test(attr)) el.removeAttribute(attr);
       }
     }})
+    .on('.a_content [id^="Content"]', {element(el) {
+      if (!response.headers.has('X-Forum-Signed-In')) return;
+      const id = el.getAttribute('id')?.match(/^Content(\d{1,10})$/)?.[1];
+      const params = new URL(path,'https://leadbbs.net').searchParams;
+      if (id && id !== params.get('ID')) {
+        el.after('<a class="owner-edit" href="/a/EditAnnounce.asp?B='+params.get('B')+'&amp;ID='+id+'">编辑回复</a>',{html:true});
+      }
+    }})
     .on('title', {element: el => el.setInnerContent((path === topic ? title + ' · ' :
-      path === board ? '综合讨论 · ' : '') + 'LeadBBS 论坛')})
+      path.startsWith('/b/') ? '综合讨论 · ' : '') + 'LeadBBS 论坛')})
     .on('head', {element(el) {
       el.prepend('<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">', {html:true});
       el.append('<link rel="stylesheet" href="' + stylesheet + '"><link rel="icon" href="/images/state/tpc.gif">', {html:true});
@@ -82,13 +164,13 @@ function render(response, path, elapsed) {
       }
       const dest = new URL(href.replaceAll('&amp;', '&'), 'https://demo.invalid' + path);
       const key = (dest.pathname + dest.search).toLowerCase().replace(/&lastpage=1$/, '');
-      const target = pages.get(key);
+      const target = readPage(key);
       if (href === '' || key === '/boards.asp?assort=100') el.setAttribute('href', '/');
       else if (target) el.setAttribute('href', target);
       else el.removeAttribute('href');
     }})
     .on('.head_top', {element(el) {
-      el.setInnerContent('<nav><a href="/">LeadBBS 论坛</a>　›　<a href="' + board + '">综合讨论</a></nav><span>只读演示 · Read-only demo</span>', {html:true});
+      el.setInnerContent(nav(path, response.headers.has('X-Forum-Signed-In')), {html:true});
     }})
     // Preserve the original PageExeCuteInfo text and query count. Cloudflare
     // may freeze Timer during CPU work, so also show the measured object call.
@@ -102,35 +184,70 @@ function render(response, path, elapsed) {
     .transform(html);
 }
 
+const denied = () => new Response(null,{status:404,headers:common});
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const denied = () => new Response(null, {status: 404, headers: common});
-    if (!['GET', 'HEAD'].includes(request.method)) return denied();
+    const method = request.method;
+    const local = env.VERSION?.tag === 'local' && ['127.0.0.1','localhost'].includes(url.hostname);
+    const isSite = url.origin === 'https://leadbbs.net' || local;
+    const read = ['GET','HEAD'].includes(method);
+    if (!local && url.protocol !== 'https:') {
+      if (!read) return denied();
+      url.protocol = 'https:';
+      return Response.redirect(url.href,308);
+    }
     const pathname = url.pathname.toLowerCase();
-    const path = pages.get(pathname + url.search.toLowerCase());
-    // Let returning visitors get the new mobile byline immediately.
-    if (pathname + url.search === stylesheet) url.search = '';
+    const path = read && readPage(pathname + url.search.toLowerCase());
+    const auth = url.pathname.startsWith('/owner/');
+    const privileged = auth || nativeRoute(url);
+    if (privileged && !auth && !allowedNativeRequest(url,method)) return denied();
     let response;
-    if (path) {
+    if (privileged || path) {
+      if (privileged && !isSite) {
+        if (pathname === '/owner/login' && read) return Response.redirect('https://leadbbs.net/owner/login',302);
+        return denied();
+      }
+      if (privileged && request.method === 'POST') {
+        if (request.headers.get('Origin') !== url.origin) return new Response(null,{status:403});
+        const bytes = Number(request.headers.get('Content-Length') ?? Infinity);
+        if (!Number.isSafeInteger(bytes) || bytes > (auth ? 4096 : 512 * 1024)) {
+          return new Response(null,{status:413});
+        }
+      } else if (!read) return denied();
+      if (privileged && !auth && !['none','same-origin',null].includes(request.headers.get('Sec-Fetch-Site'))) return denied();
+      const headers = new Headers();
+      if (isSite) {
+        for (const name of ['Cookie','Origin','Content-Type']) {
+          if (request.headers.has(name)) headers.set(name,request.headers.get(name));
+        }
+        headers.set('X-Forum-Client-IP',request.headers.get('CF-Connecting-IP') || 'unknown');
+      }
       try {
         const start = Date.now();
-        const data = await routeForum(new Request('https://demo.invalid' + path), env, '192.0.2.1');
-        if (data.status !== 200) throw new Error('Render failed');
-        response = render(data, path, Math.max(0, Date.now() - start));
-      } catch (error) { console.error(String(error));
-        return new Response('Forum temporarily unavailable', {status:503, headers:common});
+        const data = await env.FORUM.getByName('leadbbs').fetch(new Request(url, {
+          method:read ? 'GET' : 'POST',headers,body:request.body,redirect:'manual'
+        }));
+        if (privileged) response = new Response(data.body,data);
+        else if (data.status === 404) return denied();
+        else if (data.status !== 200) throw new Error('Render failed');
+        else response = render(data,path,Math.max(0, Date.now()-start));
+      } catch {
+        return new Response('Forum temporarily unavailable',{status:503,headers:common});
       }
-    } else if (!url.search && (/^\/(images|inc)\/[a-z0-9_./-]+\.(png|gif|jpg|css|ttf|woff|eot|svg)$/.test(pathname) || pathname === '/demo.css')) {
+    } else if (read && (!url.search || pathname + url.search === stylesheet || /^\?ver=\d{1,12}(?:\.\d{1,6})?$/i.test(url.search)) &&
+        (/^\/(images|inc|a|manage)\/[a-z0-9_./-]+\.(png|gif|jpg|jpeg|ico|bmp|css|ttf|woff|eot|svg|js)$/.test(pathname) || pathname === '/demo.css')) {
       url.pathname = pathname;
+      url.search = '';
       const asset = await env.ASSETS.fetch(new Request(url));
       if (asset.status !== 200) return denied();
       const headers = new Headers(common);
-      headers.set('Content-Type', asset.headers.get('Content-Type'));
-      headers.set('Cache-Control', 'public, max-age=3600');
-      response = new Response(asset.body, {headers});
+      headers.set('Content-Type',asset.headers.get('Content-Type'));
+      headers.set('Cache-Control','public, max-age=3600');
+      response = new Response(asset.body,{headers});
     } else return denied();
-    if (env.VERSION?.tag) response.headers.set('X-Demo-Version', env.VERSION.tag);
-    return request.method === 'HEAD' ? new Response(null, {headers:response.headers}) : response;
+    if (env.VERSION?.tag) response.headers.set('X-Demo-Version',env.VERSION.tag);
+    return method === 'HEAD' ? new Response(null,{status:response.status,headers:response.headers}) : response;
   }
 };

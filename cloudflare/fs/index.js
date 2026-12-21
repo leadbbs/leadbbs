@@ -287,6 +287,10 @@ export function installFS(files, storage = null, bucket = null) {
       const node = nodes.get(key(path));
       if (node && !node.dir) return bytes(node);
     },
+    removeSession(path) {
+      if (!/^\/sessions\/[a-z]{24}\.g3ses$/i.test(path)) throw new Error('Invalid session path');
+      remove(path, false);
+    },
     changed() {
       const paths = [...changes];
       changes.clear();
