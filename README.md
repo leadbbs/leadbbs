@@ -30,7 +30,7 @@ two are ordinary maintenance.
 | QQ login, Alipay, outbound e-mail | **not working — see Limitations** |
 
 In a source checkout, the [local Cloudflare Workers port](cloudflare/README.md) runs
-AxonASP as WebAssembly with Durable Object SQLite and simulated R2. It uses disposable
+AxonASP as WebAssembly with SQLite-backed Durable Objects. It uses disposable
 test data and requires no Cloudflare credentials.
 
 ## Quick start (release zip)

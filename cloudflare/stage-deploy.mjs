@@ -61,9 +61,8 @@ async function main() {
   const {subdomain} = await workers('subdomain');
   if (!/^[a-z0-9-]+$/i.test(subdomain || '')) throw new Error('Configure workers.dev for this account.');
   // Refuse to replace an unrelated script with the same name.
-  const scripts = await workers('scripts');
-  if (scripts.some(s => s.id === name)) {
-    const settings = await workers('scripts/' + name + '/settings');
+  const settings = await workers('scripts/' + name + '/settings', true);
+  if (settings) {
     if (!settings.bindings?.some(b => b.name === 'STAGING_PROJECT' && b.text === config.vars.STAGING_PROJECT)) {
       throw new Error('An existing script lacks the staging project marker. Refusing to replace it.');
     }
@@ -77,7 +76,10 @@ async function main() {
   const request = (path, init) => fetch(base + path, {...init, redirect: 'manual', signal: AbortSignal.timeout(30000)});
   for (let attempt = 0; ; attempt++) {
     try {
-      await smoke(request, password);
+      const results = await smoke(request, password);
+      for (const {name, memory, elapsed} of results) {
+        console.log('::notice::' + name + ' response ' + elapsed + ' ms from CI, Wasm memory ' + memory + ' bytes.');
+      }
       console.log('::notice::Live guest pages, assets and private access checks passed.');
       break;
     } catch (error) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run all suites in four independent local workerd processes. Each group has a
-# fresh fixture and its own Durable Object and R2 storage. Keep 01 and 03 together
+# fresh fixture and its own SQLite-backed Durable Object. Keep 01 and 03 together
 # because 03 searches for the post made by 01. Run 08 after moderation so
 # it can check the forum log contains admin actions.
 set -euo pipefail

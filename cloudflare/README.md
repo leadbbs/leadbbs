@@ -2,8 +2,9 @@
 
 This is a container-free development port. Miniflare runs the Go build of AxonASP
 inside Cloudflare's `workerd`. A SQLite-backed Durable Object holds the forum
-database, and a local R2 bucket stores a second copy of uploads. These commands
-use no Cloudflare account or credentials and make no deployment.
+database, sessions, generated files and uploads. The local commands below
+require no Cloudflare account. The [private staging workflow](#private-staging)
+uses GitHub Actions secrets for a separate, restricted deployment.
 
 **Keep this fixture on loopback.** It includes the repository's known test
 accounts and privileged ASP helpers. The browser suites create posts, delete
@@ -31,7 +32,7 @@ npm test -- --parallel
   upstream Wasm engine. The forum build applies the adapters in a temporary
   copy and generates the private scripts, fixture database and public assets.
 - The focused checks exercise the ASP host, database operations, session
-  recovery, generated includes, upload handling and R2 persistence.
+  recovery, generated includes and SQLite upload persistence and deletion.
 - The parallel command starts four fresh sites on 127.0.0.1 ports 8801–8804,
   runs the 25 existing Playwright suites, and stops those sites. It prints the
   temporary directories for logs and state. A failed assertion or missing
@@ -94,7 +95,7 @@ The original MariaDB CI runner remains in `test/browser/run-all.sh`.
 | `host/` | Adapt AxonASP's HTTP host to Wasm. Use a separate VM per request, release application locks on exit, and invalidate compiled includes after writes. |
 | `ado/`, `sql.js` | Connect ADODB via Go's `database/sql` to synchronous Durable Object SQLite. Preserve ordinal fields and connection-specific insert IDs. |
 | `sqlite.py`, `bundle.py` | Convert the MariaDB CI seed and package the site with a `sqlite:worker` connection. The ASP layer detects the SQLite prefix and shares the existing LIMIT queries. |
-| `fs/` | Provide a case-insensitive filesystem over bundled files. Persist session files, generated files and uploads in SQLite chunks. Mirror uploads into R2 and retry pending changes on a later flush. |
+| `fs/` | Provide a case-insensitive filesystem over bundled files. Persist session files, generated files and uploads in SQLite chunks. An optional R2 mirror is disabled by default. |
 
 Synchronous SQLite lets the existing ADO calls run inside the interpreter.
 This design uses Durable Object SQLite, without a D1 binding. The fixture has
@@ -105,11 +106,36 @@ non-ASCII names and searches before migrating real data. The Worker ADO adapter
 does not support explicit multi-statement transactions. The admin storage
 panel reports row counts where `dbstat` is unavailable.
 
-## What still needs private staging
+## Private staging
 
-- Build a separate staging entry point with access controls, fresh credentials
-  and real client-address handling. Exclude test helpers and fixture accounts.
-  The local entry point requires a fixture flag and a loopback hostname.
+The staging build uses a separate entry point, `stage.js`, and an isolated
+`.stage/` directory. Run `npm run stage:check` after the local build to test
+the actual Wrangler output inside workerd. This dry run requires no secrets.
+The package contains only the ASP pages and includes needed to read a guest
+forum, six static assets, the SQLite schema and a new anonymous sample
+discussion. It omits login accounts, admin pages and test helpers.
+
+The [Actions workflow](../.github/workflows/cloudflare.yml) builds from source
+on a GitHub-hosted runner and uses `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN` only in the final deployment step. Scope the token to
+Workers Scripts Edit on the staging account. No R2 bucket, D1 database,
+custom domain or DNS change is required. The workflow targets
+`leadbbs-staging-1311941781` on workers.dev. It creates a random bearer
+credential for each run and uploads it as a Worker secret in the same
+deployment. Only the CI runner knows that credential. Rerunning rotates it.
+A request without the credential returns HTTP 404, including for assets.
+
+On the isolated `ci/leadbbs-worker-m7` branch, an explicit push with a head
+commit subject starting with `[stage] ` triggers the job. Other branches and
+pull requests cannot trigger that push job. Once the workflow is on the
+default branch, use **Actions → Cloudflare staging
+→ Run workflow** on `main`. The smoke test checks anonymous denial, blocked
+admin and helper paths, an authenticated asset and the guest board list,
+board and topic. The live test cannot register users or post. It leaves the
+protected Worker and SQLite object in place for subsequent runs.
+
+### What remains before production
+
 - Verify Cloudflare accepts the full bundle and measure cold starts, CPU,
   total isolate memory, upload sizes, backup sizes and concurrency. The local
   `X-Wasm-Bytes` header measures linear memory only. Go's memory target is soft,
@@ -117,6 +143,10 @@ panel reports row counts where `dbstat` is unavailable.
   requests. ASP Application values reset on eviction, while saved sessions
   and database changes survive.
 - Verify remote storage, backup and restore before considering a cutover.
+  Uploads share the database's storage quota. Activating R2 on the account
+  alone does not enable mirroring. That would also require an `UPLOADS`
+  bucket binding and a plan to copy existing files. Run
+  `node fs/test.mjs --r2` to exercise the optional mirror locally.
   QQ login, Alipay and outbound email remain outside local parity. Both SQLite
   hosts skip the legacy MSXML admin update check.
 

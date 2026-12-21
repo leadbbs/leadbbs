@@ -1,11 +1,13 @@
 // Share the same guest-only checks between workerd and the private deployment.
 // Keep errors independent of request URLs, credentials and response contents.
 export async function smoke(fetcher, token) {
-  async function check(name, path, authenticated = true, expected = 200) {
+  const results = [];
+  async function check(name, path, authenticated = true, expected = 200, method = 'GET') {
+    const start = performance.now();
     let response, bytes;
     try {
       response = await fetcher(path, {
-        method: 'GET', redirect: 'manual',
+        method, redirect: 'manual',
         headers: authenticated ? {Authorization: 'Bearer ' + token} : {}
       });
       bytes = await response.arrayBuffer();
@@ -26,7 +28,7 @@ export async function smoke(fetcher, token) {
       if (!Number.isSafeInteger(memory) || memory <= 0) {
         throw new Error(name + ' has no valid Wasm memory measurement');
       }
-      console.log(name + ' Wasm linear memory (bytes)', memory);
+      results.push({ name, memory, elapsed: Math.round(performance.now() - start) });
     }
     return new TextDecoder().decode(bytes);
   }
@@ -35,6 +37,7 @@ export async function smoke(fetcher, token) {
   await check('Anonymous asset', '/images/blank.gif', false, 404);
   await check('Test helper', '/test/browser/helpers/q.asp', true, 404);
   await check('Admin area', '/manage/default.asp', true, 404);
+  await check('Posting', '/a/a.asp?B=100&ID=1', true, 404, 'POST');
   await check('Authenticated asset', '/images/blank.gif');
 
   const boards = await check('Board list', '/Boards.asp');
@@ -51,4 +54,5 @@ export async function smoke(fetcher, token) {
   }
 
   console.log('Private staging checks passed.');
+  return results;
 }

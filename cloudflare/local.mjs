@@ -18,7 +18,6 @@ export function createLocalForum({ persist, port = 0, bundle }) {
     bindings: { LOCAL_FIXTURE: true, TRACE: process.env.LEADBBS_TRACE === "1" },
     durableObjects: { FORUM: {className: 'Forum', useSQLite: true} },
     resourcePersistencePath: persist,
-    r2Buckets: ['UPLOADS'],
     assets: {directory: '.build/assets', binding: 'ASSETS', run_worker_first: true, routerConfig: {has_user_worker: true}}
   }));
 }
