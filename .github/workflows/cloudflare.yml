@@ -81,19 +81,3 @@ jobs:
           node measure.mjs "$DEMO_ORIGIN"
           node demo-browser.mjs "$DEMO_ORIGIN"
           echo "::notice::Live public forum navigation passed in Chromium."
-
-  public-check:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[check] ')
-    name: Check the live read-only forum
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Test the existing public release without deploying
-        working-directory: cloudflare
-        run: |
-          npm ci --ignore-scripts --no-fund --no-audit
-          LEADBBS_CHROMIUM=$(command -v google-chrome) node demo-browser.mjs https://leadbbs-demo.ceiling-bustles-0g.workers.dev/
-          echo "::notice::Live Chromium checks passed for both desktop and original mini topic."

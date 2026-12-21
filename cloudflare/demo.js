@@ -22,6 +22,7 @@ export class Forum extends ForumBase {
   }
 }
 
+const stylesheet = '/demo.css?v=2';
 const board = '/b/b.asp?B=100';
 const pages = new Map([
   ['/', '/Boards.asp'], ['/boards.asp', '/Boards.asp'],
@@ -64,7 +65,7 @@ function render(response, path, elapsed) {
       path === board ? '综合讨论 · ' : '') + 'LeadBBS 论坛')})
     .on('head', {element(el) {
       el.prepend('<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">', {html:true});
-      el.append('<link rel="stylesheet" href="/demo.css"><link rel="icon" href="/images/state/tpc.gif">', {html:true});
+      el.append('<link rel="stylesheet" href="' + stylesheet + '"><link rel="icon" href="/images/state/tpc.gif">', {html:true});
     }})
     .on('link', {element(el) { el.setAttribute('href','/inc/css/01002.css'); }})
     .on('img', {element(el) {
@@ -108,6 +109,8 @@ export default {
     if (!['GET', 'HEAD'].includes(request.method)) return denied();
     const pathname = url.pathname.toLowerCase();
     const path = pages.get(pathname + url.search.toLowerCase());
+    // Let returning visitors get the new mobile byline immediately.
+    if (pathname + url.search === stylesheet) url.search = '';
     let response;
     if (path) {
       try {
