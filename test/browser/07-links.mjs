@@ -73,6 +73,12 @@ if (await p.locator('input[name="MPass"]').count()) {
 // Track the document and outstanding scripts/styles separately. Omit query strings.
 const pending = new Set();
 let mainRequest, documentFinished;
+// Fail even when the retired counter would have returned quickly. Keep the
+// browser from contacting that domain if a footer reintroduces the tag.
+await p.route(/^https?:\/\/(?:[\w-]+\.)*cnzz\.com\//i, route => {
+  rec('seed page requested the retired CNZZ counter', false, new URL(p.url()).pathname);
+  return route.abort();
+});
 function track(request) {
   if (request.isNavigationRequest() && request.frame() === p.mainFrame()) {
     pending.clear();
