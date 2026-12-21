@@ -1,7 +1,7 @@
 // Exercise the packaged installer only on a disposable local Durable Object.
 import assert from 'node:assert/strict';
 import {testMaintenance} from './maintenance-test.mjs';
-import {testThemes, testThemeSwitch, testThemeForm} from './theme-test.mjs';
+import {testThemes, testThemeSwitch, testThemeForm, testClearCookies} from './theme-test.mjs';
 import {randomUUID} from 'node:crypto';
 
 const wizard = '/install/default.asp';
@@ -102,6 +102,7 @@ export async function testInstall(browser, base, code) {
     await page.reload();
     await testThemes(page);
     await testThemeForm(page);
+    await testClearCookies(page, 'guest');
     console.log('Guest theme picker, previews, board navigation, fallback form and cookie checks passed.');
   });
   await checkInstalled(browser, base, account);
@@ -140,5 +141,6 @@ export async function checkInstalled(browser, base, {username, password}) {
     assert.equal(await page.locator('iframe#mainFrame').count(), 1, 'Missing management dashboard');
     assert.ok((await page.locator('.top_userinfo').innerText()).includes(username));
     await testMaintenance(page);
+    await testClearCookies(page, 'owner');
   });
 }

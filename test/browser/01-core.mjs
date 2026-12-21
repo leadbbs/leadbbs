@@ -91,17 +91,27 @@ if (tid) {
     const idField = await page.$$eval('#LeadBBSFm input[name=ID]', is => is.map(i => i.value));
     rec('the topic page hands its reply form a plain integer id',
         idField.length > 0 && /^\d+$/.test(idField[0]), `hidden ID=${idField[0] || '(none)'}`);
-    await setEditorContent(page, 'Reply body ' + mark2);
+    const quick = 'Reply body ' + mark2 + ' 中文 + 50% 🙂';
+    await setEditorContent(page, quick);
     if (await page.locator('input[name="ForumNumber"]').count()) await page.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
-    await Promise.all([
-      page.waitForNavigation({ waitUntil:'domcontentloaded' }).catch(()=>{}),
-      page.locator('#LeadBBSFm input[name="submit2"]').first().click({ force:true }).catch(()=>{}),
+    const [saved] = await Promise.all([
+      page.waitForResponse(r => /\/a2\.asp\?ajaxflag=1/i.test(r.url()) && r.request().method() === 'POST'),
+      page.locator('#LeadBBSFm input[name="submit2"]').first().click({ force:true }),
     ]);
-    await page.waitForTimeout(2500);
+    const result = (await saved.text()).trim();
+    const visible = await page.locator('.anc_table_div').filter({hasText:quick}).first()
+      .waitFor({state:'visible',timeout:10000}).then(()=>true,()=>false);
+    rec('quick reply renders immediately with the original text and a decimal ID',
+        /^success\|\d+$/.test(result) && visible, result.slice(0,80));
     const c2 = (await dbRows(page,
       `SELECT ID,ParentID FROM leadbbs_announce WHERE Content LIKE '%Reply body ${mark2}%' ORDER BY ID DESC LIMIT 1`))[0] || [];
     rec('replying from the topic page threads under the topic',
         c2[1] === String(tid), c2.length ? `reply ${c2[0]}: ParentID=${c2[1]} (topic ${tid})` : 'no reply row');
+    if (c2[0]) {
+      await goTo(page, `${B}/a/a.asp?B=100&ID=${c2[0]}`);
+      rec('a direct reply link opens the saved reply under its topic',
+          result === 'success|' + c2[0] && (await page.locator('body').innerText()).includes(quick));
+    }
   }
 } else rec('reply via the topic reply form', false, 'no topic id');
 

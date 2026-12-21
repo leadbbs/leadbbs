@@ -26,6 +26,15 @@ function stylePreference(value, vfs) {
   if (vfs.hasFile('/www/inc/'+css+'.css')) return 'border='+id;
 }
 
+// Revoke the server-side cookie jar too. The redirected board visit starts
+// a fresh guest session with the default theme.
+function clearForumCookies(response, sql, key) {
+  if (key) sql.exec('DELETE FROM web_sessions WHERE token=?',key);
+  response.headers.append('Set-Cookie',cookie+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0');
+  response.headers.append('Set-Cookie','__Host-ForumStyle=; Path=/; Secure; SameSite=Lax; Max-Age=0');
+  return response;
+}
+
 function secure(response, url, owner) {
   const h = response.headers;
   h.delete('X-Forum-Member');
@@ -127,13 +136,21 @@ export class Forum extends ForumBase {
     }
     if (post && (signingIn || [login, '/user/register.asp','/user/usergetpass.asp'].includes(path)) &&
         await rateLimit(request,sql,path,25)) return denied(429);
-    if (owner && path === login && url.searchParams.get('action') === 'logout') {
-      return redirect('/owner/logout');
-    }
-    if (owner && path === '/user/register.asp') return redirect('/Boards.asp');
     const browserCookies = request.headers.get('Cookie') || '';
     const token = browserCookies.match(/(?:^|;\s*)__Host-Forum=([a-f0-9]{64})(?:;|$)/)?.[1];
     const key = token && await digest(token);
+    const logoutPath = path === login && url.searchParams.get('action') === 'logout';
+    const logout = post && logoutPath;
+    let clear = false;
+    if (logout) {
+      const form = new URLSearchParams(await request.clone().text());
+      clear = form.get('sure') === '1' && form.get('clearck') === '1';
+    }
+    if (owner && logoutPath) {
+      if (!clear) return redirect('/owner/logout');
+      return clearForumCookies(await ownerAction(request,sql,owner,'logout'),sql,key);
+    }
+    if (owner && path === '/user/register.asp') return redirect('/Boards.asp');
     const guest = !owner && key && sql.exec('SELECT * FROM web_sessions WHERE token=? AND expires>?',
       key,Date.now()).toArray()[0];
     const member = owner ? 1 : guest?.member || 0;
@@ -164,6 +181,8 @@ export class Forum extends ForumBase {
     if (forwarded.length) headers.set('Cookie',forwarded.join('; '));
     if (path === '/') url.pathname = '/Boards.asp';
     const response = await super.serve(new Request(url,{headers,method:request.method,body:request.body}));
+    // Let ASP abandon the member session and update its online list first.
+    if (clear) return clearForumCookies(redirect('/Boards.asp'),sql,key);
     const cookies = response.headers.getSetCookie();
     response.headers.delete('Set-Cookie');
     for (const item of cookies) {
@@ -184,7 +203,6 @@ export class Forum extends ForumBase {
       } else {
         // Keep ASP cookie contents and session IDs server-side. Replace the
         // public token when the native user changes or the session is reset.
-        const logout = path === login && url.searchParams.get('action') === 'logout' && post;
         const id = logout ? 0 : Number(response.headers.get('X-Forum-Member') || member);
         if (id === 1) return denied(403);
         const renew = !guest || id !== member || guest.asp !== asp || logout;

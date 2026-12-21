@@ -529,25 +529,17 @@ LD.Cookie={
 		return(unescape(str));
 	},
 
-	Del:function(name,flag){
-	        var date=new Date();
-	        date.setTime(date.getTime()-10000);
-	        document.cookie=name+"=; expires="+date.toUTCString()+";domain="+this.Domain()+";path=/";
-	},
-	Clear:function()
+	// Only clear the forum's client-side preferences. The logout POST
+	// handles the session, including credentials inaccessible to scripts.
+	ClearPreferences:function()
 	{
-		var temp=document.cookie.split(";");
-		var n,s;
-		for (n=0;n<temp.length;n++)
+		var names=["style","_side","_iconG","clsbinfo","dis_assort","openassort","clsassort"];
+		for (var i=0;i<names.length;i++)
 		{
-			if(temp[n].indexOf("="))
-			{
-				s=temp[n].split("=")[0];
-				this.Del(s);
-				this.Del(s,1);
-			}
+			var expired=DEF_MasterCookies+names[i]+"=; Max-Age=0; Path=/";
+			document.cookie=expired;
+			document.cookie=expired+"; Domain="+this.Domain();
 		}
-		alert("Successfully cleared.");
 	}
 };
 
@@ -835,25 +827,27 @@ function addListener(element,e,fn,del)
 	}
 }
 
-var pub_clipdata = "";
-function set_clipboarddata() {
-	window.document.obj_clipboard.SetVariable('str', pub_clipdata);
-}
-
-function copyClipboard(data,value,alertmsg,dir,obj,event)
+function copyClipboard(data,value,alertmsg,dir,obj)
 {
-	if (window.clipboardData)
+	// HTTP and browsers that deny clipboard access still allow manual copying.
+	function selectText()
 	{
-		window.clipboardData.setData(data,value);
-		alert(alertmsg);
-	}else
-	{
-		pub_clipdata = value;
 		layer_create("win_clipboard");
-		$id('win_clipboard').innerHTML='<div style=margin-top:10px;text-align:center;font-weight:bold;><a href=#copy>再次点击复制到剪帖板。</a></div><embed name="obj_clipboard" devicefont="false" src="'+HU+'images/pub/_clipboard.swf" menu="false" allowscriptaccess="sameDomain" swliveconnect="true" wmode="transparent" style="margin-top:-20px;z-index:11;" type="application/x-shockwave-flash" width="150" height="30">';
+		var box = $id("win_clipboard");
+		box.innerHTML = '<label>请手动复制以下内容<textarea readonly rows="3" style="width:96%"></textarea></label>';
+		var field = box.getElementsByTagName("textarea")[0];
+		field.value = value;
 		layer_view("",obj,'','','win_clipboard','','',0,'',0,0);
+		field.focus();
+		field.select();
+	}
 
-	}   
+	if (navigator.clipboard && navigator.clipboard.writeText)
+		navigator.clipboard.writeText(value).then(function(){ alert(alertmsg); }, selectText);
+	else if (window.clipboardData && window.clipboardData.setData(data,value))
+		alert(alertmsg);
+	else
+		selectText();
 }
 
 function getPageScroll(){
@@ -1404,6 +1398,10 @@ $(document).ready(function() {
         }
         ld_tips();
 });
+
+// Mini and quick reply need real UTF-8, including supplementary characters.
+// Keep jQuery's encoder before the legacy override used by other forms.
+var encodePostFields = jQuery.param;
 
 jQuery.param=function( a ) {
 	var s = [ ];

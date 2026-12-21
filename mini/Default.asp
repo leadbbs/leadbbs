@@ -57,7 +57,7 @@ Class Mini_Parameter
 			GBL_board_ID = BoardID
 			Call Borad_GetBoardIDValue(GBL_board_ID)
 		End If
-		ID = toNum(Request.QueryString("ID"),0)
+		ID = ReplyTargetID(Request.QueryString("ID"))
 		backPage = toNum(Request.QueryString("backPage"),0)
 	
 	End Sub
@@ -66,7 +66,7 @@ Class Mini_Parameter
 	Public Function GetPar(BoardID,ID,bPage,p,Act)
 	
 		GetPar = "Action=" & Act & "&b=" & BoardID
-		If ccur(ID) > 0 Then GetPar = GetPar & "&id=" & ID
+		If ccur(ID) > 0 Then GetPar = GetPar & "&id=" & LngStr(ID)
 		If bPage > 0 then GetPar = GetPar & "&backPage=" & bPage
 		If p > 0 then GetPar = GetPar & "&page=" & p
 	
@@ -223,10 +223,10 @@ Class Mini_PageDefine
 				if gbl_board_id > 0 then
 					tmp = "b&b=" & gbl_board_id
 					if M_Par.TopicID > 0 then
-						tmp = "a&b=" & gbl_board_id & "&id=" & M_Par.TopicID
+						tmp = "a&b=" & gbl_board_id & "&id=" & LngStr(M_Par.TopicID)
 					else
 						if M_Par.ID > 0 then
-							tmp = "a&b=" & gbl_board_id & "&id=" & M_Par.ID
+							tmp = "a&b=" & gbl_board_id & "&id=" & LngStr(M_Par.ID)
 						end if
 					end if
 				else
@@ -302,7 +302,7 @@ Class Mini_PageDefine
 	<%
 	else
 		if M_Par.Action <> "h" and gbl_board_id > 0 and M_Par.Action <> "p" then%>
-	<a class="ui-btn-right" href="default.asp?action=p&b=<%=gbl_board_id%>&id=<%=M_Par.ID%>" data-ajax=false>
+	<a class="ui-btn-right" href="default.asp?action=p&b=<%=gbl_board_id%>&id=<%=LngStr(M_Par.ID)%>" data-ajax=false>
                         <%If M_Par.ID > 0 then
                         	response.write "回复"
                         else
@@ -319,7 +319,7 @@ if M_Par.Action = "a" then%>
 <div class="threadhead">
         <h1>
         	                        
-            <a href="default.asp?action=a&b=<%=gbl_board_id%>&id=<%=M_Par.ID%>" id="thread_subject" >
+            <a href="default.asp?action=a&b=<%=gbl_board_id%>&id=<%=LngStr(M_Par.ID)%>" id="thread_subject" >
             <%=htmlencode(headStr)%>
             </a>
          </h1>
@@ -548,7 +548,7 @@ function resetAnnounce()
 		pid = 0
 		boardid = 0
 		M_Par.TopicID = id
-		set rs = ldexecute("select title,parentid,boardid,rootidbak from leadbbs_announce where id=" & id,0)
+		set rs = ldexecute("select title,parentid,boardid,rootidbak from leadbbs_announce where id=" & LngStr(id),0)
 		if not rs.eof then
 			getAnnounceTopic = rs(0)
 			pid = ccur(rs(3))
@@ -559,7 +559,7 @@ function resetAnnounce()
 		rs.close
 		set rs = nothing
 		if pid > 0 then
-			set rs = ldexecute("select title,parentid,boardid,rootidbak from leadbbs_announce where id=" & pid,0)
+			set rs = ldexecute("select title,parentid,boardid,rootidbak from leadbbs_announce where id=" & LngStr(pid),0)
 			if not rs.eof then
 				getAnnounceTopic = rs(0)
 				boardid = ccur(rs(2))
@@ -624,7 +624,7 @@ function resetAnnounce()
             <input name="submitflag" value="true" type="hidden" />
             <input name="LMT_DefaultEdit" value="1" type="hidden" />
             <input name="BoardID" value="<%=GBL_board_ID%>" type="hidden" />
-				<input name="ID" value="<%=RID%>" id="anc_rid" type="hidden" />
+				<input name="ID" value="<%=LngStr(RID)%>" id="anc_rid" type="hidden" />
 				<input type="hidden" name="Form_HTMLFlag" value="2" />
 				
 			
@@ -674,9 +674,9 @@ submitonce(this);
 if(ValidationPassed==false)return false;
 var options = { 
 target:'#return', 
-url:$('#LeadBBSFm').attr("action")+"?ajaxflag=1", 
+url:$('#LeadBBSFm').attr("action")+"?ajaxflag=1&encoding=utf8",
 contentType: "application/x-www-form-urlencoded; charset=utf-8",
-data: $('#LeadBBSFm').serialize(),
+data: encodePostFields($(this).serializeArray()),
 type:'POST', 
 success: function (data) {
 								if(data=="ok"||data.substr(0,7)=="success")
@@ -769,7 +769,11 @@ Sub Main
 		case "p"
 			if M_Par.ID > 0 then M_Par.TopicName = MiniPageDefine.getAnnounceTopic(M_Par.ID)
 			MiniPageDefine.PageHead M_Par.BoardID,"发帖","发帖"
-			call MiniPageDefine.AnnounceForm(-1,"")
+			If M_Par.ID < 0 Then
+				MiniPageDefine.Error "回复的帖子编号无效，请返回原帖重试。"
+			Else
+				Call MiniPageDefine.AnnounceForm(-1,"")
+			End If
 			FullStr = "<a href=""../Boards.asp?homesel=1"" id=""goToWeb"" data-ajax=false>电脑版</a>"
 		Case Else
 			MiniPageDefine.PageHead M_Par.BoardID,"<img id=""leadbbs_logo"" src=""" & ld_geturl(1) & "mini/inc/images/logo.png"">",DEF_SiteNameString

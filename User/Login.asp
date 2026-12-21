@@ -157,35 +157,19 @@ Sub Main_Logout
 		Rs.Close
 		Set Rs = Nothing
 
+		GBL_AppType = ""
+		Pub_ClearCookie()
 		If Request.Form("clearck") = "1" Then
-			Dim Cookie,Key
-			For Each Cookie in Request.Cookies
-				If Request.Cookies(Cookie).HasKeys =false then
-					Response.Cookies(Cookie) = ""
-					Response.Cookies(Cookie).Expires = Date - 1
-					Response.Cookies(Cookie).Domain = DEF_AbsolutHome
-				Else
-					For Each Key in Request.Cookies(Cookie)
-						Response.Cookies(Cookie)(Key) = ""
-					Next
-					Response.Cookies(Cookie).Expires = Date - 1
-					Response.Cookies(Cookie).Domain = DEF_AbsolutHome
-				End If
+			' Never expire other applications' cookies on the same host.
+			Dim Suffix, Cookie
+			For Each Suffix In Array("style", "Time", "AtBD", "homesel", "_AppInfo", "_apptype", "_" & UserID)
+				Cookie = DEF_MasterCookies & Suffix
+				Response.Cookies(Cookie) = ""
+				Response.Cookies(Cookie).Expires = Date - 1
+				Response.Cookies(Cookie).Domain = DEF_AbsolutHome
 			Next
-			GBL_AppType = ""
-			Pub_ClearCookie()
-		Else
-			GBL_AppType = ""
-			Pub_ClearCookie()
-			'Response.Cookies(DEF_MasterCookies & "_" & GBL_UserID).Expires = Date - 1
-			'Response.Cookies(DEF_MasterCookies & "_" & GBL_UserID).Domain = DEF_AbsolutHome
-			'Response.Cookies(DEF_MasterCookies & "Time").Expires = Date - 1
-			'Response.Cookies(DEF_MasterCookies & "Time").Domain = DEF_AbsolutHome
-			'Response.Cookies(DEF_MasterCookies & "style").Expires = Date - 1
-			'Response.Cookies(DEF_MasterCookies & "style").Domain = DEF_AbsolutHome
 		End If
-		
-		
+
 		UpdateOnlineUserInfo(" from LeadBBS_onlineUser where sessionID=" & session.sessionID)
 		If GBL_UserID > 0 Then UpdateOnlineUserInfo(" from LeadBBS_onlineUser where UserID=" & GBL_UserID)
 		SetActiveUserCount()
@@ -195,6 +179,9 @@ Sub Main_Logout
 		End If
 		closeDatabase()
 		
+		' The full form returns to the board. Do not check the old credentials again.
+		If AjaxFlag = 0 Then Response.Redirect DEF_BBS_HomeUrl & "Boards.asp"
+
 		Dim u
 		u = filterUrlstr(Request("u"))
 		If u = "" Then
@@ -211,11 +198,7 @@ Sub Main_Logout
 		closedatabase()
 		initdatabase()
 		checkpass()
-		If AjaxFlag = 0 Then 
-			Response.Redirect DEF_BBS_HomeUrl & "Boards.asp"
-		Else
-			Processor_LoginMsg "<div class=""ajaxbox""><div class=""title"">您已经成功退出，本页面稍后将自动刷新。</div><div class=""value2""><a href=""" & u & """>点击此处立即刷新。</a></div></div>","anc_delbody",""
-		End If
+		Processor_LoginMsg "<div class=""ajaxbox""><div class=""title"">您已经成功退出，本页面稍后将自动刷新。</div><div class=""value2""><a href=""" & u & """>点击此处立即刷新。</a></div></div>","anc_delbody",""
 	Else
 		BBS_SiteHead DEF_SiteNameString & " - 退出",0,"<span class=navigate_string_step>退出</span>"
 		Boards_Body_Head("")

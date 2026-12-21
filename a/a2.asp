@@ -503,19 +503,44 @@ Sub GetBoardID
 
 End Sub
 
+' Request.Form already decoded UTF-8. Keep the previous HTML escaping and
+' handle old open pages that still send backslash-u sequences.
+Function AjaxPostText(ByVal value)
+	If Request.QueryString("encoding") = "utf8" Then
+		value = Server.HTMLEncode(value)
+		' The native installer uses MariaDB utf8mb3. Store only supplementary
+		' code points as numeric HTML references there. SQLite keeps raw UTF-8.
+		Dim conn, re, parts, i
+		conn = LCase(DEF_AccessDatabase) & ";"
+		If InStr(conn,"charset=utf8;") Or InStr(conn,"charset=utf8mb3;") Then
+			Set re = New RegExp
+			re.Global = True
+			re.Pattern = "([" & ChrW(65536) & "-" & ChrW(1114111) & "])"
+			' Isolate each match in an odd slot without repeatedly scanning the post.
+			parts = Split(re.Replace(Replace(value, Chr(0), ""), Chr(0) & "$1" & Chr(0)), Chr(0))
+			For i = 1 To UBound(parts) Step 2
+				parts(i) = "&#" & LngStr(AscW(parts(i))) & ";"
+			Next
+			value = Join(parts, "")
+		End If
+		AjaxPostText = value
+	Else
+		AjaxPostText = uniDecode(value)
+	End If
+End Function
+
 Function GetRequestValue
 
-	dim unicode
 	AjaxFlag = toNum(Request.QueryString("ajaxflag"),0)
 	If AjaxFlag = 1 Then AjaxFlagPrint = "ajaxflag=1|"
 	
 	Form_Submitflag = Request.QueryString("submitflag")
 	If Form_Submitflag = "" Then Form_Submitflag = GetFormData("submitflag")
 
-	If cStr(Re_ID) = "" Then Re_ID = Left(Request.QueryString("ID"),14)
-	If cStr(Re_ID) = "" Then Re_ID = Left(GetFormData("ID"),14)
-	If isNumeric(Re_ID) = 0 Then Re_ID = 0
-	Re_ID = Fix(cCur(Re_ID))
+	Re_ID = Request.QueryString("ID")
+	If cStr(Re_ID) = "" Then Re_ID = GetFormData("ID")
+	Re_ID = ReplyTargetID(Re_ID)
+	If Re_ID < 0 Then Exit Function
 
 	If GBL_Board_ID = 0 Then
 		GBL_Board_ID = GetFormData("BoardID")
@@ -532,7 +557,7 @@ Function GetRequestValue
 
 	If Form_Submitflag = "true" Then
 		Form_Title = Trim(GetFormData("Form_Title"))
-		if AjaxFlag = 1 then Form_Title = trim(uniDecode(Form_Title))
+		if AjaxFlag = 1 then Form_Title = trim(AjaxPostText(Form_Title))
 		Form_HTMLFlag = GetFormData("Form_HTMLFlag")
 		If Form_HTMLFlag="2" Then
 			Form_HTMLFlag=2
@@ -548,7 +573,7 @@ Function GetRequestValue
 
 	If Form_Submitflag <> "first" Then
 		Form_Content = GetFormData("Form_Content")
-		if AjaxFlag = 1 then Form_Content = uniDecode(Form_Content)
+		if AjaxFlag = 1 then Form_Content = AjaxPostText(Form_Content)
 	End If
 
 	Form_FaceIcon = Left(GetFormData("Form_FaceIcon"),14)
@@ -1907,13 +1932,13 @@ REM *******Chat End*********
 			CloseDatabase()
 			Response.Redirect RW_a(GBL_Board_ID,LMT_RootIDBak,1,0,"")
 		Else
-			Response.Write "success|" & NewAnnounceID
+			Response.Write "success|" & LngStr(NewAnnounceID)
 			resetVerifyCode()
 		End If
 	else
 		If AjaxFlag = 1 Then
 			Response.Clear
-			Response.Write "success|" & NewAnnounceID
+			Response.Write "success|" & LngStr(NewAnnounceID)
 			resetVerifyCode()
 		end if
 	End If
@@ -2460,6 +2485,12 @@ Sub Main
 	initDatabase()
 	Free_UDT()
 	GetRequestValue()
+	If Re_ID < 0 Then
+		If AjaxFlag = 1 Then Response.Clear
+		Global_ErrMsg AjaxFlagPrint & "回复的帖子编号无效，请返回原帖重试。"
+		CloseDatabase()
+		Exit Sub
+	End If
 	CheckisBoardMaster()
 	GBL_CHK_TempStr = ""
 	If Re_ID > 0 Then Form_VoteFlag = ""

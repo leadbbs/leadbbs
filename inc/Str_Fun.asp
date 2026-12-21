@@ -84,6 +84,22 @@ Function LngStr(v)
 	End If
 End Function
 
+' Empty or zero opens a new topic. Never turn a malformed reply link or
+' form field (e.g. "2.260955e 06") into an unrelated top-level post.
+Function ReplyTargetID(ByVal raw)
+	Dim i
+	ReplyTargetID = -1
+	If Len(raw) > 14 Then Exit Function
+	For i = 1 To Len(raw)
+		If InStr("0123456789", Mid(raw, i, 1)) = 0 Then Exit Function
+	Next
+	If Len(raw) = 0 Then
+		ReplyTargetID = 0
+	Else
+		ReplyTargetID = cCur(raw)
+	End If
+End Function
+
 Function RestoreTime(ByVal DateString)
 
 	If isNull(DateString) Then Exit Function

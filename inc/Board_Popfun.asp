@@ -6,7 +6,7 @@ Const OPEN_DEBUG = 1
 Const DEBUG_User = ""
 
 If inStr(Lcase(Request.Servervariables("SCRIPT_NAME")),"board_popfun.asp") > 0 Then Response.End
-Const DEF_Jer = "?ver=2014030722"
+Const DEF_Jer = "?ver=2014030723"
 Const DEF_mustDefaultStyle = -1
 
 Dim DEF_PageExeTime1,GBL_DBNum,GBL_DBWrite,con,GBL_ConFlag,GBL_CheckPassDoneFlag,GBL_FileDir,GBL_SideFlag,CursorLocation,GBL_HeadResource
@@ -1504,7 +1504,11 @@ Sub SiteBottom
 				<div class="area">
 				<div class="copyright">
 					Copyright <span style="font:11px Tahoma,Arial,sans-serif;">&copy;</span>2003-<%=year(DEF_Now)%>&nbsp;<%=DEF_SiteNameString%>
-					- <a href="javascript:;" onclick="LD.Cookie.Clear();">清空COOKIE</a>
+					- <form method="post" action="<%=DEF_BBS_HomeUrl%>User/Login.asp?action=logout" style="display:inline" onsubmit="LD.Cookie.ClearPreferences();">
+						<input type="hidden" name="sure" value="1">
+						<input type="hidden" name="clearck" value="1">
+						<button type="submit" style="background:none;color:inherit;font:inherit;padding:0;border:0;cursor:pointer" title="退出登录并清空论坛 COOKIE">清空COOKIE</button>
+					</form>
 					- <a href="<%=Get_MobileUrl(DEF_BBS_HomeUrl,1,GBL_Board_ID,request.QueryString("id"),-5)%>">手机版</a>
 					- <a href="<%=DEF_BBS_HomeUrl%>Other/RSS.asp">RSS</a>
 					<%=DEF_BottomInfo%>

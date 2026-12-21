@@ -80,8 +80,9 @@ The following differences matter for a public deployment.
   POST origins and rate-limits login and registration. Classic ASP still
   requires inline JavaScript. These checks do not constitute a security audit.
 - The **风格** menu remembers the selected theme in a browser cookie on this
-  host. Clearing `__Host-ForumStyle` restores the forum default. The Worker passes
-  only a numeric preference with an installed stylesheet to the original ASP.
+  host. The Worker passes only a numeric preference with an installed stylesheet
+  to the original ASP. The footer’s **清空COOKIE** button resets the theme and
+  signs out the current member or administrator. **退出** keeps the chosen theme.
 - Authenticated uploads use SQLite. The Worker checks file types and limits
   each request to three files totaling 2 MiB, with ten files per account per
   day. PNG, JPEG and GIF display inline. UTF-8 text and PDF are downloads.

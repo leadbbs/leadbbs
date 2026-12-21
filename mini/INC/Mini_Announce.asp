@@ -11,7 +11,7 @@ Class Mini_Announce
 	
 		Anc_listNum = 6
 		ID = M_Par.ID
-		If ID = 0 Then Exit Sub
+		If ID <= 0 Then Exit Sub
 		Dim Rs,SQL,Form_TopicType,Form_NeedValue,LMT_TopicTitleStyle,ThisBoardid
 		Flag = 0
 	
@@ -81,7 +81,7 @@ Class Mini_Announce
 		DisplayAnnounce 0,splitpage_num,1,splitpage_getdata
 		
 		dim paraextend : paraextend = ""
-		paraextend = "&b=" & GBL_board_ID & "&ID=" & ID
+		paraextend = "&b=" & GBL_board_ID & "&ID=" & LngStr(ID)
 		if M_Par.backPage>0 then paraextend = paraextend & "&backPage=" & M_Par.backPage
 		splitpage_mobileflag = 1
 		CALL splitpage_viewpagelist("default.asp?action=a" & paraextend,splitpage_maxpage,splitpage_page,"")
@@ -107,10 +107,12 @@ Class Mini_Announce
 		<div class="vt">
     		<div class="bm">
 		<%
+		Dim postID
 		For N = For1 to For2 Step StepValue
+			postID = LngStr(GetData(0,n))
 			%>
 			<div class="announcecontent">
-			<div id="post_<%=GetData(0,n)%>" class="bm_c bm_c_bg">
+			<div id="post_<%=postID%>" class="bm_c bm_c_bg">
             	<div class="bm_user">
 			<%
 			If cCur(GetData(1,n)) = 0 Then
@@ -129,7 +131,7 @@ Class Mini_Announce
 				<div class="thread">
 					<div class="pbody">
 						<div class="mes">
-							<div id="postmessage_<%=GetData(0,n)%>" class="postmessage">
+							<div id="postmessage_<%=postID%>" class="postmessage">
 				<%
 				Response.Write "<span style=""line-height:15pt;"">" & GetFobStr("该用户发言已经被屏蔽") & "</span>"
 				%>
@@ -144,23 +146,23 @@ Class Mini_Announce
 					If GetData(10,n) > 0 Then GetData(5,n) = GetFobStr("此帖内容已经加密，要查看请点击完整模式")
 				End If
 				
-				Response.Write "<em id=""authorposton" & GetData(0,n) & """ class=""post-date""><font class=""xs0 xg1"">" & HtmlEncode(GetTrueName(GetData(7,N),GetData(12,n))) & " 于 " & RestoreTime(GetData(6,N)) & "</font></em>" & VbCrLf
+				Response.Write "<em id=""authorposton" & postID & """ class=""post-date""><font class=""xs0 xg1"">" & HtmlEncode(GetTrueName(GetData(7,N),GetData(12,n))) & " 于 " & RestoreTime(GetData(6,N)) & "</font></em>" & VbCrLf
 				%>
 					</div>
 				</div>
 				<div class="thread">
 					<div class="pbody">
 						<div class="mes">
-							<div id="postmessage_<%=GetData(0,n)%>" class="postmessage">
+							<div id="postmessage_<%=postID%>" class="postmessage">
 				<%
 				If Lcase(Left(GetData(4,n),3)) <> "re:" or cCur(GetData(1,n)) = 0 Then Response.Write "<div class=""title""><b>" & DisplayAnnounceTitle(GetData(4,n),GetData(11,n)) & "</b></div>" & VbCrLf
 				If DEF_AnnounceFontSize <> "0" then Response.Write "<span style=font-size:" & DEF_AnnounceFontSize & ">"
 				If GetData(8,n) <> 2 Then
 					Response.Write GetData(5,n)
 				Else
-					Response.Write "<span id=Content" & GetData(0,n) & ">"
+					Response.Write "<span id=Content" & postID & ">"
 					Response.Write GetData(5,n)
-					Response.Write "</span><script language=javascript>" & VbCrLf & "<!--" & VbCrLf & "leadcode('Content" & GetData(0,n) & "');" & VbCrLf & "//-->" & VbCrLf & "</script>"
+					Response.Write "</span><script language=javascript>" & VbCrLf & "<!--" & VbCrLf & "leadcode('Content" & postID & "');" & VbCrLf & "//-->" & VbCrLf & "</script>"
 				End If
 		
 				If DEF_AnnounceFontSize <> "0" then Response.Write "</span>"%>
@@ -168,7 +170,7 @@ Class Mini_Announce
 						</div>
 					</div>
 					<div class="box pd2 mbn">
-					<a class="button2 button" href="default.asp?action=p&b=<%=gbl_board_id%>&id=<%=GetData(0,n)%>" data-ajax=false>回复</a>
+					<a class="button2 button" href="default.asp?action=p&b=<%=gbl_board_id%>&id=<%=postID%>" data-ajax=false>回复</a>
 					</div>
 				</div>
 				<%
