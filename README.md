@@ -37,7 +37,7 @@ two are ordinary maintenance.
 |---|---|
 | Forum, user area, admin backend, CMS, plugins | working |
 | Test suite | 25 Playwright suites, [489 checks passed on local Workers](cloudflare/README.md#local-validation) |
-| Coverage | 93.5% of executable files, 54/54 `action=` verbs (measured — see [docs/coverage-gaps.md](docs/coverage-gaps.md)) |
+| Coverage | [Recorded browser coverage and measurement method](docs/coverage-gaps.md) |
 | QQ login, Alipay, outbound e-mail | **not working — see Limitations** |
 
 ## Quick start (release zip)
