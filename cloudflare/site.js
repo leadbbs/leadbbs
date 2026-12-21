@@ -159,7 +159,7 @@ export class Forum extends ForumBase {
     // session copy so clearing the cookie restores the forum default.
     jar.delete('leadbbsstyle');
     const forwarded = [...jar].map(([name,v]) => name+'='+v);
-    const style = stylePreference(browserCookies.match(/(?:^|;\s*)leadbbsstyle=([^;]*)/)?.[1],this.vfs);
+    const style = stylePreference(browserCookies.match(/(?:^|;\s*)__Host-ForumStyle=([^;]*)/)?.[1],this.vfs);
     if (style) forwarded.push('leadbbsstyle='+style);
     if (forwarded.length) headers.set('Cookie',forwarded.join('; '));
     if (path === '/') url.pathname = '/Boards.asp';
@@ -172,7 +172,7 @@ export class Forum extends ForumBase {
       if (pair[1] === 'leadbbsstyle') {
         if (post && path === '/user/boardstyle.asp') {
           const value = stylePreference(pair[2],this.vfs);
-          if (value) response.headers.append('Set-Cookie','leadbbsstyle='+value+'; Path=/; Secure; SameSite=Lax; Max-Age=31536000');
+          if (value) response.headers.append('Set-Cookie','__Host-ForumStyle='+value+'; Path=/; Secure; SameSite=Lax; Max-Age=31536000');
         }
       } else jar.set(pair[1],pair[2]);
     }

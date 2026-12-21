@@ -80,7 +80,7 @@ The following differences matter for a public deployment.
   POST origins and rate-limits login and registration. Classic ASP still
   requires inline JavaScript. These checks do not constitute a security audit.
 - The **风格** menu remembers the selected theme in a browser cookie on this
-  host. Clearing `leadbbsstyle` restores the forum default. The Worker passes
+  host. Clearing `__Host-ForumStyle` restores the forum default. The Worker passes
   only a numeric preference with an installed stylesheet to the original ASP.
 - Authenticated uploads use SQLite. The Worker checks file types and limits
   each request to three files totaling 2 MiB, with ten files per account per

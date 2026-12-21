@@ -23,8 +23,8 @@ async function choose(page, id, previews) {
   if (previews) await checkPreviews(page, previews);
   const [response] = await Promise.all([page.waitForNavigation(), option.click()]);
   assert.equal(response?.status(), 200, 'Reload after picking style ' + id);
-  const preference = await page.evaluate(() => document.cookie.split('; ').find(c => c.startsWith('leadbbsstyle=')));
-  assert.equal(preference, 'leadbbsstyle=border=' + id);
+  const preference = await page.evaluate(() => document.cookie.split('; ').find(c => c.startsWith('__Host-ForumStyle=')));
+  assert.equal(preference, '__Host-ForumStyle=border=' + id);
 }
 
 async function checkStyle(page, path) {
@@ -40,7 +40,7 @@ async function checkStyle(page, path) {
 }
 
 async function clearPreference(page) {
-  await page.context().clearCookies({name:'leadbbsstyle'});
+  await page.context().clearCookies({name:'__Host-ForumStyle'});
   assert.equal((await page.reload()).status(), 200);
   await checkStyle(page, 'css/01002.css');
 }
@@ -57,7 +57,7 @@ export async function testThemeForm(page) {
   await Promise.all([page.waitForNavigation(), page.locator('form:has(input[name=SureFlag]) [type=submit]').click()]);
   await page.goto('/Boards.asp');
   await checkStyle(page, 'style2.css');
-  const cookies = (await page.context().cookies()).filter(c => c.name === 'leadbbsstyle');
+  const cookies = (await page.context().cookies()).filter(c => c.name === '__Host-ForumStyle');
   assert.equal(cookies.length, 1);
   const [cookie] = cookies;
   assert.equal(cookie.value, 'border=2');
@@ -65,11 +65,14 @@ export async function testThemeForm(page) {
   await clearPreference(page);
 
   for (const value of ['border=1&border=3', 'border=99999']) {
-    await page.context().addCookies([{url:page.url(), name:'leadbbsstyle', value}]);
+    await page.evaluate(v => {
+      document.cookie = '__Host-ForumStyle='+v+'; Path=/; Secure';
+    },value);
+    assert.equal((await page.context().cookies()).find(c => c.name === '__Host-ForumStyle')?.value, value);
     await page.reload();
     await checkStyle(page, 'css/01002.css');
   }
-  await page.context().clearCookies({name:'leadbbsstyle'});
+  await page.context().clearCookies({name:'__Host-ForumStyle'});
 }
 
 export async function testThemes(page) {

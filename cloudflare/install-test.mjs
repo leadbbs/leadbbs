@@ -96,6 +96,10 @@ export async function testInstall(browser, base, code) {
   const account = {username, password};
   await withPage(browser, base, async page => {
     await visit(page, '/Boards.asp');
+    // A prior visit could leave an older domain-scoped preference behind.
+    // It must not shadow new choices or reappear when the user clears them.
+    await page.evaluate(() => { document.cookie = 'leadbbsstyle=border=3; Path=/; Domain='+location.hostname; });
+    await page.reload();
     await testThemes(page);
     await testThemeForm(page);
     console.log('Guest theme picker, previews, board navigation, fallback form and cookie checks passed.');

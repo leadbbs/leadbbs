@@ -25,11 +25,14 @@ def application(path, data):
     data = upload_script(path, data)
     data = maintenance_page(path, data)
     if path == 'inc/js/common.js':
-        # Keep this preference on the current forum, including workers.dev
-        # subdomains. Match the host-only cookie sent by the ASP form fallback.
-        data = replace_once(data.decode(), 'cookieString = cookieString+";path=/; domain="+this.Domain();',
-                            'cookieString += ";path=/; " + (name === DEF_MasterCookies+"style" ? '
-                            '"Secure; SameSite=Lax" : "domain="+this.Domain());').encode()
+        # A legacy Domain cookie may coexist with a host cookie of the same
+        # name and be sent first. Give the Worker its own host-only preference.
+        marker = 'var expiredate = LD.Cookie.Get(DEF_MasterCookies,"expires");'
+        data = replace_once(data.decode(), marker, '''if (name === DEF_MasterCookies+"style") {
+            document.cookie = "__Host-ForumStyle="+value+"; Path=/; Secure; SameSite=Lax; Max-Age=2592000";
+            return;
+        }
+        ''' + marker).encode()
     if path == 'user/inc/usertopic.asp':
         data = replace_once(data.decode(), 'name=pass tabindex=92 type=password maxlength=20',
                             'name=pass tabindex=92 type=password autocomplete="current-password"').encode()
