@@ -1,13 +1,13 @@
 // Browser smoke for the disposable, installer-created site in site-local.mjs.
 // Never provision a test identity on a live Worker or ship helper ASP routes.
 import assert from 'node:assert/strict';
-import {checkBoard} from './board-test.mjs';
+import {checkBoard, checkCopyAddress} from './board-test.mjs';
 import {randomBytes} from 'node:crypto';
 import {readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {testUpload} from './upload-test.mjs';
-import {testThemeSwitch} from './theme-test.mjs';
+import {testThemeSwitch, testClearCookies} from './theme-test.mjs';
 
 function localDatabase(persist) {
   const dir = join(persist, 'do');
@@ -41,6 +41,44 @@ async function submit(button) {
     button.click({force:true})
   ]);
   assert.equal(response?.status(), 200, 'Native form submission failed');
+}
+
+// Add a second file through the edit form, then remove just that file. The
+// original image must stay available even when the user fills every free slot.
+async function testAttachmentEdit(member, db, id, reader) {
+  const edit = '/a/EditAnnounce.asp?b=100&ID=' + id;
+  const form = member.locator('#LeadBBSFm');
+  const picker = form.locator('input[name=file0]');
+  const submitEdit = async () => {
+    if (await form.locator('input[name=ForumNumber]').count()) await verificationCode(member, db);
+    await submit(form.locator('input[name=submit2]').first());
+  };
+  const files = db.prepare('SELECT ID, FileName FROM leadbbs_upload WHERE AnnounceID=? ORDER BY ID');
+  const original = files.get(id);
+  const extra = {name:'second.txt', mimeType:'text/plain', buffer:Buffer.from('attachment edit')};
+  await member.goto(edit);
+  await member.waitForFunction(() => typeof edt_doc !== 'undefined' && !!edt_doc?.body);
+  assert.ok(await member.evaluate(() => typeof Upl_submit === 'function' && DEF_FileMaxBytes === 2097152));
+  await picker.setInputFiles(extra);
+  await submitEdit();
+  const [kept, added] = files.all(id);
+  assert.deepEqual(kept, original);
+  assert.equal(added?.FileName,extra.name);
+
+  await member.goto(edit);
+  await member.waitForFunction(() => typeof edt_doc !== 'undefined' && !!edt_doc?.body);
+  // Two stored files leave just one slot on the Worker.
+  const [warning] = await Promise.all([member.waitForEvent('dialog'),
+    picker.setInputFiles([{...extra,name:'third.txt'},{...extra,name:'fourth.txt'}])]);
+  assert.match(warning.message(),/最多可添加 1 个附件/);
+  assert.equal(await picker.evaluate(el => el.files.length), 0);
+  await form.locator('input[name=filedel'+added.ID+']').uncheck();
+  await submitEdit();
+  assert.deepEqual(files.all(id), [original]);
+  await reader.reload();
+  await reader.waitForFunction(() => Array.from(document.images).some(i => i.naturalWidth === 160 &&
+    i.naturalHeight === 80 && /file\.asp/i.test(i.src)));
+  console.log('Editing attachments preserved the original, enforced capacity and removed the selected file.');
 }
 
 export async function testMember(browser, base, persist) {
@@ -131,9 +169,12 @@ export async function testMember(browser, base, persist) {
     const body = await reader.locator('body').innerText();
     assert.ok(body.includes(message) && !body.includes('[upload='), 'Guest did not see rendered post');
     console.log('Member posting and visible image attachment in a separate guest browser passed.');
+    await checkCopyAddress(reader);
+    await testAttachmentEdit(member, db, topic.ID, reader);
     await testUpload(member, reader);
     await reader.goto('/b/b.asp?B=100');
     await checkBoard(reader,title,name);
+    await testClearCookies(member, 'member');
   } finally {
     db.close();
     await Promise.all(contexts.map(ctx => ctx.close()));

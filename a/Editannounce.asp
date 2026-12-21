@@ -1,4 +1,5 @@
 <!--#include file="../inc/BBSsetup.asp"-->
+<!--#include file="../inc/Upload_Setup.asp"-->
 <!--#include file="../inc/Ubbcode.asp"-->
 <!--#include file="../inc/Board_Popfun.asp"-->
 <!--#include file="../inc/Limit_Fun.asp"-->

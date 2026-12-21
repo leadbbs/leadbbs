@@ -141,19 +141,7 @@ $('#LeadBBSFm').submit(function()
 submitonce(this);
 if(ValidationPassed==false)return false;
 
-//start
-			var jsondata = $('#LeadBBSFm').serializeArray();
-			for(var i=0,l=jsondata.length;i<l;i++)
-			{  
-				var name = jsondata[i]["name"];
-				if(name=="Form_Content"||name=="Form_Title")
-				{
-					jsondata[i]["value"] = escape(jsondata[i]["value"]).replace(/\%u/gi,"\\u").replace(/\%/gi,"\\u00");
-				}
-			}  
-			
-//end
-$.post($('#LeadBBSFm').attr("action")+"?ajaxflag=1", jsondata,
+$.post(this.action+"?ajaxflag=1&encoding=utf8", encodePostFields($(this).serializeArray()),
 						function (data)
 						{
 							if(data=="ok"||data.substr(0,7)=="success")
@@ -229,7 +217,7 @@ function resetAnnounce()
 				<input name="ID" value="<%=LngStr(A_ID)%>" type="hidden" />
 				
 				<input maxlength="255" tabindex="1" name="Form_Title" size="55" value="<%
-				If Left(A_Title,3) <> "Re:" and A_RootIDBak > 0 Then 
+				If Left(A_Title,3) <> "Re:" and cCur(A_RootIDBak) > 0 Then
 					Response.Write "Re:" & htmlencode(A_TitleNoHTML)
 				Else
 					Response.Write htmlencode(A_TitleNoHTML)
@@ -598,7 +586,7 @@ Function GetTopicInfo
 		If R_ID > 0 Then
 			SQL = sql_select("Select Title,RootMaxID,RootMinID,Hits,ChildNum,ID,TitleStyle,VisitIP,RootID,NotReplay,BoardID,TopicType,NeedValue,UserID from LeadBBS_Announce where ID=" & A_ID & " and ParentID=0",1)
 		Else
-			If A_RootIDBak > 0 then
+			If cCur(A_RootIDBak) > 0 then
 				SQL = sql_select("Select Title,RootMaxID,RootMinID,Hits,ChildNum,ID,TitleStyle,VisitIP,RootID,NotReplay,BoardID,TopicType,NeedValue,UserID from LeadBBS_Announce where ID=" & A_RootIDBak,1)
 			Else
 				select case DEF_UsedDataBase
@@ -1919,12 +1907,10 @@ For N = For1 to For2 Step StepValue
 	<%If GetData(16,n) = 2 and LMTDEF_ConvetType <> 1 Then
 		%>
 	<script type="text/javascript">
-	<!--
 	leadcode('Content<%=GetData(0,n)%>');<%
 	If ubbprintflag = 1 then%>
 	leadcode_uw('UnderWrite<%=GetData(0,n)%>');
 	<%End If%>
-	-->
 	</script>
 	<%
 	End If
@@ -2095,7 +2081,7 @@ if LMT_Simple = 0 then 'start simple
 	<div class="boardnavlist_sider">
 	<%
 	End If
-	If GBL_CHK_TempStr = "" and A_RootIDBak > 0 Then
+	If GBL_CHK_TempStr = "" and cCur(A_RootIDBak) > 0 Then
 	%>
 	<div class="b_box_none fire">
 		<div class="a_headinfo">
@@ -2115,7 +2101,7 @@ if LMT_Simple = 0 then 'start simple
 			Response.Write RW_b(GBL_Board_ID,A_Q,"")%>">返回版面</a></li><li>
 			<a href="<%=RW_a(GBL_board_ID,A_ID,1,A_Q,"&ac=nxt&rd=" & A_RootID & A_BoardUrl_notRW)%>">下篇</a></li><%
 			Else%><li>
-			<a href="<%=RW_a(GBL_board_ID,A_RootIDBak,1,A_Q,"&RID=" & A_ID)%>#F<%=LngStr(A_ID)%>"><b>此帖属于回复内容，点击查看完整帖子</b></a></li><%
+			<a href="<%=RW_a(GBL_board_ID,A_RootIDBak,1,A_Q,"&RID=" & LngStr(A_ID))%>#F<%=LngStr(A_ID)%>"><b>此帖属于回复内容，点击查看完整帖子</b></a></li><%
 			End If%></ul>
 		</div>
 	</div><%

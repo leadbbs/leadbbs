@@ -51,6 +51,40 @@ export async function testThemeSwitch(page) {
   await clearPreference(page);
 }
 
+// The public smoke test uses testThemes and never posts a logout form.
+// Exercise the footer only on a disposable installation.
+export async function testClearCookies(page, role) {
+  const url = new URL(page.url());
+  assert.ok(url.protocol === 'http:' && ['127.0.0.1','[::1]'].includes(url.hostname) && url.port);
+  await page.goto('/Boards.asp');
+  const logout = page.locator('a.head_logout');
+  assert.equal(await logout.count(), role === 'guest' ? 0 : 1);
+  await choose(page, 1);
+  await checkStyle(page, 'style1.css');
+  await page.evaluate(() => { document.cookie = 'unrelated=keep; Path=/'; });
+  const previous = await page.context().cookies();
+  const session = previous.find(c => c.name === (role === 'owner' ? '__Host-LeadBBS' : '__Host-Forum'));
+  assert.ok(session?.httpOnly && session.secure);
+  const [response] = await Promise.all([page.waitForNavigation(),
+    page.getByRole('button',{name:'清空COOKIE',exact:true}).click()]);
+  assert.equal(response?.status(), 200);
+  assert.equal(new URL(page.url()).pathname, '/Boards.asp');
+  await checkStyle(page, 'css/01002.css');
+  const now = await page.context().cookies();
+  assert.ok(now.some(c => c.name === 'unrelated' && c.value === 'keep'));
+  assert.ok(!now.some(c => ['__Host-ForumStyle','__Host-LeadBBS'].includes(c.name)));
+  assert.ok(!now.some(c => c.name === session.name && c.value === session.value));
+  await page.reload();
+  assert.equal(await logout.count(), 0);
+  await checkStyle(page, 'css/01002.css');
+  // A browser with the old member or administrator cookie must also be signed out.
+  if (role !== 'guest') {
+    const old = await page.request.get('/Boards.asp', {headers:{Cookie:session.name+'='+session.value}});
+    assert.equal(old.status(), 200);
+    assert.ok(!(await old.text()).includes('class="head_logout"'), 'The old session is still valid');
+  }
+}
+
 // Only run the original confirmation form against the local installation.
 export async function testThemeForm(page) {
   await page.goto('/User/BoardStyle.asp?b=0&s=2');

@@ -340,10 +340,25 @@ function upl_onchange(id)
 		return;
 	}
 	
+	// One picker can select multiple files. Count them against the slots left after editing.
+	var input = $id('file' + id), f = input.files;
+	if(f)
+	{
+		var inputs = findtag($id('new_upload'), 'input'), count = 0;
+		for(var j = 0; j < inputs.length; j++)
+			if(inputs[j].files) count += inputs[j].files.length;
+		if(count > DEF_UploadOnceNum)
+		{
+			alert('本次最多可添加 ' + DEF_UploadOnceNum + ' 个附件。');
+			input.value = '';
+			var display = $id(input.id + '_inpt');
+			if(display) display.value = '';
+			return;
+		}
+	}
 	// Size is checked here as well as on the server. Without this the file is uploaded, the
 	// server rejects it, and the message is thrown away by a2.asp's redirect -- the post is
 	// created with the attachment silently missing.
-	var f = $id('file' + id).files;
 	if(f && f.length && f[0].size)
 	{
 		var img = ':jpg:jpeg:jpe:gif:png:'.indexOf(':'+ext+':') != -1;
@@ -775,14 +790,13 @@ Public Sub Upload_File
 	Dim NN
 	N = -1
 	For NN = 0 to arrNum
-		'If SQLArr(7,N) = 1 Then
-		'	Set file = Form_UpClass.file("fileedit" & SQLArr(8,N))
-		'Else
-	'		Set file = Form_UpClass.file("file" & SQLArr(8,N))
-		'End If
-		If N > MaxArrNum then exit for
 	if GBL_filelistArr(NN) <> "" then
 		N = N + 1
+		' The next SQLArr entry after the last free slot belongs to a retained attachment.
+		If N > MaxArrNum Then
+			Upd_ErrInfo = Upd_ErrInfo & "<br>附件数量超过限制，已忽略超出的附件!"
+			Exit For
+		End If
 		Set file = Form_UpClass.file(GBL_filelistArr(NN))
 		FileName = Trim(file.fileName)
 		If inStr(FileName,".") = 0 and file.FileSize > 0 Then FileName = "leadbbs.rar"
@@ -890,24 +904,11 @@ Public Sub Upload_File
 	Saved()
 	
 	If Upd_FileInfo = 0 Then
-		For N = 0 to Ubound(SQLArr,2)
-			If SQLArr(0,N) > 0 Then
+		' AxonASP cannot assign to cells returned by GetRows. Use the pending
+		' upload rows for both new files and existing files marked to keep.
+		For N = 0 to UploadProcessNum
+			If SQLArr(0,N) > 0 or (SQLArr(7,N) = 1 and SQLArr(9,N) = 0) Then
 				Select Case SQLArr(3,N)
-					Case 0:	Upd_FileInfo = 4 'image
-					Case 1:	Upd_FileInfo = 3 'flash
-					Case 3:	Upd_FileInfo = 8 'text
-					Case 4:	Upd_FileInfo = 1 'audio
-					Case 5: Upd_FileInfo = 1 'video
-					Case Else: Upd_FileInfo = 7 'other
-				End Select
-				Exit For
-			End If
-		Next
-	End If
-	If Upd_FileInfo = 0 and UploadListNum > 0 Then
-		For N = 0 to UploadListNum - 1
-			If cCur(UploadListData(0,N)) > 0 Then
-				Select Case UploadListData(5,N)
 					Case 0:	Upd_FileInfo = 4 'image
 					Case 1:	Upd_FileInfo = 3 'flash
 					Case 3:	Upd_FileInfo = 8 'text
@@ -997,7 +998,6 @@ Private Sub Saved
 					Form_Content = re.Replace(Form_Content,"")
 					Set re = Nothing
 				End If
-				UploadListData(0,EditN) = 0
 			Else '修改附件信息
 				extent_havefile = 1
 				If SQLArr(4,N) <> "" Then
@@ -1043,7 +1043,6 @@ Private Sub Saved
 							Set re = Nothing
 						End If
 					End If
-					UploadListData(5,EditN) = SQLArr(3,N)
 				ElseIf SQLArr(6,N) <> "" Then
 					SQL = "Update " & UploadTable & " Set " &_
 					"Info='" & Replace(SQLArr(6,N),"'","''") & "'" &_

@@ -55,7 +55,15 @@ try {
     const body = await page.locator('body').innerText();
     assert.ok(body.includes('非官方网站') && body.includes('wool'),path);
   }
-  console.log('::notice::Original post, Mini URL, title and author at three widths, login, registration and guest isolation verified on leadbbs.net.');
+  const link = page.locator('#thread_subject');
+  const target = new URL(await link.getAttribute('href'), page.url());
+  assert.equal(target.origin, origin);
+  assert.equal(target.searchParams.get('id'), '2260955');
+  await link.click();
+  await page.waitForURL(target.href);
+  await page.locator('#post_2260955:visible').first().waitFor();
+  assert.ok((await page.locator('#post_2260955:visible').first().innerText()).includes('wool'));
+  console.log('::notice::Original post, Mini title navigation, title and author at three widths, login, registration and guest isolation verified on leadbbs.net.');
 } finally {
   await browser.close();
 }
