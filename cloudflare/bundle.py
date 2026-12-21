@@ -1,4 +1,4 @@
-"""Assemble the ASP virtual filesystem for local tests, private staging or the public forum."""
+"""Assemble the ASP virtual filesystem for local tests or private staging."""
 from pathlib import Path
 import json
 import posixpath
@@ -13,20 +13,11 @@ import sys
 from sqlite import seed
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_SITE = sys.argv[1:] == ['--public']
-STAGING = PUBLIC_SITE or sys.argv[1:] == ['--stage']
+STAGING = sys.argv[1:] == ['--stage']
 BUILD = ROOT / 'cloudflare' / ('.stage' if STAGING else '.build')
 ASSETS = BUILD / 'assets'
 PUBLIC = {'.gif', '.png', '.jpg', '.jpeg', '.bmp', '.ico', '.js', '.css', '.svg',
           '.swf', '.mp3', '.ttf', '.eot', '.htm', '.html', '.wasm', '.xml'}
-OWNER_PAGES = (
-    'a/a2.asp', 'a/editannounce.asp', 'a/emot.asp', 'user/number.asp',
-    'a/edit/icon.asp', 'a/edit/img.asp', 'a/edit/media.asp', 'a/edit/symbol.asp', 'a/edit/table.asp',
-    'manage/default.asp',
-    'manage/forumboard/forumboardmanage.asp', 'manage/forumboard/forumboardjoin.asp',
-    'manage/forumboard/forumboardmodify.asp', 'manage/forumboard/forumboardassort.asp',
-    'manage/forumcategory/forumcategorymanage.asp',
-)
 
 
 def fixture():
@@ -67,13 +58,9 @@ def site_scripts(entries):
     result = {}
     pending = ['/www/' + name for name in (
         'global.asa', 'index.asp', 'default.asp', 'boards.asp', 'b/b.asp', 'a/a.asp')]
-    if PUBLIC_SITE:
-        pending.extend('/www/' + name for name in OWNER_PAGES)
     while pending:
         key = pending.pop()
         name = files.get(key)
-        if PUBLIC_SITE and not name:
-            raise ValueError('Missing public forum script ' + key)
         if not name or name in result:
             continue
         result[name] = entries[name]
@@ -96,11 +83,9 @@ def configure(data, settings):
 
 
 def bundle():
-    # The public build has its own static allowlist and directory in demo-assets.py.
-    if not PUBLIC_SITE:
-        if ASSETS.exists():
-            shutil.rmtree(ASSETS)
-        ASSETS.mkdir(parents=True)
+    if ASSETS.exists():
+        shutil.rmtree(ASSETS)
+    ASSETS.mkdir(parents=True)
     entries = {}
     paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
     for path in sorted(filter(None, paths)):
@@ -116,9 +101,7 @@ def bundle():
             continue
         if STAGING and key.startswith(('test/', '_test/')):
             continue
-        if STAGING and not PUBLIC_SITE and key.startswith(('manage/', 'user/')):
-            continue
-        if PUBLIC_SITE and ('upload' in key.split('/') or f.suffix.lower() not in {'.asp', '.asa'}):
+        if STAGING and key.startswith(('manage/', 'user/')):
             continue
         if key.startswith('test/') and not key.startswith('test/browser/helpers/'):
             continue
@@ -140,25 +123,13 @@ def bundle():
                                            '../test/fixtures/BBSSetup.ci.asp', 'sqlite:worker'])
             if STAGING:
                 settings = {
-                    'DEF_SupervisorUserName': ',wool,' if PUBLIC_SITE else '',
-                    'DEF_MasterCookies': 'leadbbs_owner' if PUBLIC_SITE else 'leadbbs_stage',
+                    'DEF_SupervisorUserName': '',
+                    'DEF_MasterCookies': 'leadbbs_stage',
                     'DEF_TopAdString': '', 'DEF_DownKey': secrets.token_hex(24),
                 }
-                if PUBLIC_SITE:
-                    settings['DEF_EnableUpload'] = 0
                 data = configure(data, settings)
         else:
             data = f.read_bytes()
-        if PUBLIC_SITE and key == 'manage/default.asp':
-            from owner_asp import owner_dashboard
-            data = owner_dashboard(data)
-        if PUBLIC_SITE and key == 'inc/inchtm/bottom_ad.asp':
-            data = b''
-        if PUBLIC_SITE and key == 'inc/user_setup.asp':
-            data = configure(data, {'LMT_EnableRegNewUsers': 0})
-        if PUBLIC_SITE and key == 'inc/board_popfun.asp':
-            from owner_asp import owner_bridge
-            data = owner_bridge(data)
         entries['/www/' + path] = guest_page(key, data) if STAGING else data
     if STAGING:
         entries = site_scripts(entries)
@@ -174,8 +145,8 @@ def bundle():
 
 if __name__ == '__main__':
     if sys.argv[1:] and not STAGING:
-        raise SystemExit('Usage: python3 bundle.py [--stage | --public]')
-    if STAGING and not PUBLIC_SITE and (BUILD / 'dist').exists():
+        raise SystemExit('Usage: python3 bundle.py [--stage]')
+    if STAGING and (BUILD / 'dist').exists():
         shutil.rmtree(BUILD / 'dist')
     BUILD.mkdir(exist_ok=True)
     fixture()

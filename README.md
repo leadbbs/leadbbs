@@ -1,4 +1,15 @@
-# LeadBBS 9.2 on Linux
+# LeadBBS 9.2 on Linux and Cloudflare Workers
+
+| Deployment | Runtime | Storage | Start here |
+| --- | --- | --- | --- |
+| Linux | Native AxonASP | MariaDB and local files | [Linux release and installer](#quick-start-release-zip) |
+| Cloudflare Workers | AxonASP WebAssembly | SQLite Durable Object | [Worker setup and installer](cloudflare/README.md#install-a-new-forum) |
+
+Both paths use the original LeadBBS installation wizard. For Workers use a
+Git checkout and review the [security and feature differences](cloudflare/README.md#what-runs-on-the-worker).
+The Linux release archive remains self-contained.
+
+## Linux port
 
 LeadBBS 9.2 is a Chinese-language Classic ASP forum from the mid-2000s, written for IIS,
 VBScript and Microsoft Access on Windows. This repository runs it on **Linux**, on the
@@ -28,10 +39,6 @@ two are ordinary maintenance.
 | Test suite | 25 Playwright suites, [489 checks passed on local Workers](cloudflare/README.md#local-validation) |
 | Coverage | 93.5% of executable files, 54/54 `action=` verbs (measured — see [docs/coverage-gaps.md](docs/coverage-gaps.md)) |
 | QQ login, Alipay, outbound e-mail | **not working — see Limitations** |
-
-In a source checkout, the [local Cloudflare Workers port](cloudflare/README.md) runs
-AxonASP as WebAssembly with SQLite-backed Durable Objects. It uses disposable
-test data and requires no Cloudflare credentials.
 
 ## Quick start (release zip)
 

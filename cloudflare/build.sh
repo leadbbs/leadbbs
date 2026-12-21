@@ -34,7 +34,7 @@ else
     python3 "$adapter/patch.py" "$src"
   done
   python3 host/optimize.py "$src"
-  python3 bundle.py
+  if [[ ${1-} == --site ]]; then python3 site.py; else python3 bundle.py; fi
 fi
 out="$PWD/.build/$target.wasm"
 (cd "$src" && GOOS=js GOARCH=wasm go build -buildvcs=false -mod=readonly -trimpath -ldflags="-s -w" -o "$out" ./wasm)

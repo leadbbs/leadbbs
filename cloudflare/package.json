@@ -9,7 +9,9 @@
     "probe": "bash build.sh --probe",
     "check": "node host/test.mjs && node fs/test.mjs",
     "stage:check": "python3 bundle.py --stage && node precompile.mjs && wrangler deploy --config wrangler.stage.json --dry-run --outdir .stage/dist && node stage-test.mjs",
-    "demo:check": "python3 bundle.py --public && node precompile.mjs && python3 demo-assets.py && wrangler deploy --config wrangler.demo.json --dry-run --outdir .stage/public-dist && node demo-local.mjs"
+    "site:build": "bash build.sh --site",
+    "site:check": "python3 -m unittest test_install_schema && node maintenance-test.mjs && wrangler deploy --config wrangler.json --dry-run --outdir .site/dist && node site-local.mjs",
+    "site:deploy": "npm run site:build && npm run site:check && wrangler deploy --config wrangler.json"
   },
   "devDependencies": {
     "miniflare": "5.20261216.0",

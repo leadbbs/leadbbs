@@ -1,8 +1,4 @@
 // These screens work without any client JavaScript or asset requests.
-const username = `
-  <label for="username">管理员账号</label>
-  <input id="username" name="username" autocomplete="username" value="wool" readonly>`;
-
 // An HTML pattern counts Unicode code points. maxlength would count UTF-16 units.
 const newPassword = `
   <label for="password">新密码</label>
@@ -14,23 +10,17 @@ const newPassword = `
     required pattern=".{14,128}" title="请再次输入新密码">`;
 
 const pages = {
-  setup: {
-    title: '启用管理员账号',
-    fields: username + `
-      <label for="code">一次性启用码</label>
-      <input id="code" name="code" type="password" autocomplete="one-time-code"
-        required aria-describedby="code-help">
-      <small id="code-help">仅首次启用时需要。请勿将启用码分享给他人。</small>` + newPassword,
-    button: '启用账号',
-    link: '<a href="/owner/login">已有账号，去登录</a>'
+  install: {
+    title: '开始安装 LeadBBS',
+    fields: '<label for="code">安装密钥</label><input id="code" type="password" name="code" required autocomplete="off"><small>请输入此 Worker 的 INSTALL_CODE，仅供首次安装使用。</small>',
+    button: '进入安装向导',
+    link: ''
   },
-  login: {
-    title: '管理员登录',
-    fields: username + `
-      <label for="password">密码</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>`,
-    button: '登录',
-    link: '<a href="/owner/setup">首次使用，启用管理员账号</a>'
+  verify: {
+    title: '确认管理员身份',
+    fields: '<label for="password">管理员密码</label><input id="password" type="password" name="password" required autocomplete="current-password"><small>请重新输入密码，管理权限将在 15 分钟后过期。</small>',
+    button: '进入管理中心',
+    link: '<a href="/Boards.asp">返回论坛</a>'
   },
   password: {
     title: '修改密码',
@@ -99,7 +89,7 @@ footer a{display:inline-block;padding:5px 10px}
 <header><nav><a class="brand" href="/">LeadBBS<span>论坛</span></a><a href="/">返回论坛首页</a></nav></header>
 <main>
   <h1>${title}</h1>
-  <form method="post" action="/owner/${view}" accept-charset="UTF-8">
+  <form method="post" action="${view === 'install' ? '/install/default.asp' : '/owner/' + view}" accept-charset="UTF-8">
     ${error ? '<p role="alert">' + escapeText(error) + '</p>' : ''}
     ${fields}
     <button type="submit">${button}</button>

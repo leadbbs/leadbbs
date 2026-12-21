@@ -7,6 +7,7 @@ import { unpack } from './files.js';
 function database(storage, fixture, migrate) {
   const sql = storage.sql;
   storage.transactionSync(() => {
+    if (fixture == null) return migrate(sql);
     sql.exec('CREATE TABLE IF NOT EXISTS lead_version (id INTEGER PRIMARY KEY)');
     if (!sql.exec('SELECT id FROM lead_version').toArray().length) {
       for (const statement of JSON.parse(fixture)) sql.exec(statement);

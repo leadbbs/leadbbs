@@ -79,7 +79,7 @@ async function main() {
   const request = (path, init) => fetch(base + path, {...init, redirect: 'manual', signal: AbortSignal.timeout(30000)});
   if (demo) {
     appendFileSync(process.env.GITHUB_OUTPUT, 'url=' + base + '\n');
-    console.log('::notice::Deployed the public guest demo with isolated SQLite.');
+    console.log('::notice::Deployed the forum using the existing demo SQLite object.');
     return;
   }
   console.log('::notice::Deployed the protected staging Worker with SQLite.');

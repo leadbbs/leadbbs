@@ -1,10 +1,105 @@
-# LeadBBS on local Cloudflare Workers
+# Deploy LeadBBS on Cloudflare Workers
 
-This is a container-free development port. Miniflare runs the Go build of AxonASP
-inside Cloudflare's `workerd`. A SQLite-backed Durable Object holds the forum
-database, sessions, generated files and uploads. The local commands below
-require no Cloudflare account. The [private staging workflow](#private-staging)
-uses GitHub Actions secrets for a separate, restricted deployment.
+Choose this path for AxonASP compiled to WebAssembly with one SQLite-backed
+Durable Object per forum. The [Linux quick start](../README.md#quick-start-release-zip)
+uses native AxonASP and MariaDB. Both run the LeadBBS installer. The Worker
+starts with no users or discussions. No container, D1 database or R2 bucket
+is required.
+
+## Install a new forum
+
+Use a Linux Git checkout, Bash, curl, tar, sha256sum, Python 3.10+ with SQLite,
+Go 1.26.4 and Node.js 24 with npm. The package is about 9.2 MiB compressed.
+Choose a Workers plan that supports a Worker of that size and SQLite Durable
+Objects. The free plan's 3 MiB script limit is too small.
+
+1. In a clean checkout, edit `cloudflare/wrangler.json` and set `name` to
+   a **new, unique Worker name** in your account. Keep the `FORUM` binding,
+   `Forum` class and migration tag. The repository's `wrangler.demo.json`
+   and `wrangler.stage.json` belong to existing sites. Use the default
+   `wrangler.json` for your deployment.
+2. Build, exercise the installer in a disposable local browser and deploy
+   using Wrangler. If you already have Chromium, set `LEADBBS_CHROMIUM`
+   to its absolute path instead of downloading a browser.
+
+   ```sh
+   cd cloudflare
+   npm ci
+   npx playwright install chromium
+   npx wrangler login
+   npm run site:deploy
+   ```
+
+3. Generate a random secret of at least 32 characters in a password manager.
+   Run `npx wrangler secret put INSTALL_CODE` and paste the secret at its
+   prompt. The forum refuses setup without this secret. Keep it out of
+   Git, URLs, screenshots and chat.
+4. Open the HTTPS address printed by Wrangler. At `/install/default.asp`,
+   enter the secret. Follow the original five-step ASP wizard. Confirm the
+   environment checks and the bound SQLite connection, then choose the
+   administrator name and password. Names begin with an ASCII letter or
+   underscore and allow letters, numbers, hyphens and underscores up to
+   20 characters. Choose a unique password of 14–128 characters.
+5. Visit `/User/Login.asp`, sign in and open `/manage/default.asp`.
+   Re-enter the administrator password to unlock management for 15 minutes.
+   The installer closes permanently in SQLite. Remove the unused secret with
+   `npx wrangler secret delete INSTALL_CODE`. A restart or redeployment
+   cannot reopen the wizard.
+
+For repeat deployments run `npm run site:deploy` from the same checkout with
+the same Worker name, account, binding and class. The build takes the forum
+sources from `git archive HEAD`, excluding runtime files and test helpers.
+Commit changes to the ASP release files before rebuilding. Worker adaptations
+are applied only to the packaged copies. Keep the SQLite object when changing
+domains. Optionally set `vars.FORUM_HOST` to the canonical hostname once its
+custom domain is connected. No DNS changes are made by these commands.
+
+## What runs on the Worker
+
+The installer converts the checked-in `install/database/mysql.sql` into the
+40 SQLite tables, indexes and stock board, category and style defaults. The
+database step probes the live ADO connection. The final ASP request creates
+the supervisor, writes `inc/BBSSetup.asp` and saves its configuration record.
+The schema, configuration, supervisor credential and lock share one SQLite
+transaction. The browser never supplies a database connection string.
+No CI dump, site-specific user or imported topic is part of a fresh install.
+
+The normal ASP pages provide the desktop forum, Mini, registration, CAPTCHA,
+login, publishing, messages, moderation, CMS, plugins and administration.
+The following differences matter for a public deployment.
+
+- The administrator uses the original login form with a Worker-managed salted
+  PBKDF2 verifier. Only the active administrator session can unlock management
+  and backups. Change the administrator password at `/owner/password`.
+  There is no external recovery service. Keep a recovery plan and a separate
+  backup of the complete Durable Object before upgrades. A forum SQL export
+  omits private credentials, virtual files and attachments.
+- Regular members use the original LeadBBS account system, including its
+  legacy MD5 password storage and 15-character limit. Use unique demo
+  passwords. Browser sessions use opaque secure cookies. The Worker checks
+  POST origins and rate-limits login and registration. Classic ASP still
+  requires inline JavaScript. These checks do not constitute a security audit.
+- Authenticated uploads use SQLite. The Worker checks file types and limits
+  each request to three files totaling 2 MiB, with ten files per account per
+  day. PNG, JPEG and GIF display inline. UTF-8 text and PDF are downloads.
+  Remote image fetching is disabled. Monitor database and request quotas.
+- Administration includes user, board, settings, template, backup and
+  maintenance pages. The SQL console accepts limited single-table SELECT
+  queries. Static markup and CSS are editable. Changes to executable source,
+  remote software updates and infrastructure settings go through deployment.
+  QQ login, Alipay and outbound email are outside the supported integrations.
+
+## Verify without a Cloudflare account
+
+Run `npm run site:build` and `npm run site:check` after installing dependencies
+and Chromium. The test deploys only to local workerd, uses a temporary SQLite
+directory, verifies the wizard and restart, registers a member and checks
+posting, protected attachments, title and author visibility, admin controls
+and an upgrade from the earlier configuration format. Pull requests run
+these checks without Cloudflare credentials. Tests never submit forms to the
+public site.
+
+## Separate developer fixture
 
 **Keep this fixture on loopback.** It includes the repository's known test
 accounts and privileged ASP helpers. The browser suites create posts, delete
@@ -87,9 +182,9 @@ To target a separately provisioned, disposable MariaDB test site, use
 `LEADBBS_TEST_SQLITE=0 npm test -- http://127.0.0.1:9596 01` with its local port.
 The original MariaDB CI runner remains in `test/browser/run-all.sh`.
 
-## How the port works
+## How the developer fixture works
 
-The build skips the interactive installer. It generates `inc/BBSSetup.asp`
+Only the loopback and private staging fixtures skip the interactive installer. It generates `inc/BBSSetup.asp`
 from the CI configuration and seeds SQLite on the first request to a new
 object. Rebuilding preserves existing objects and their data.
 
@@ -138,114 +233,14 @@ admin and helper paths, an authenticated asset and the guest board list,
 board and topic. The live test cannot register users or post. It leaves the
 protected Worker and SQLite object in place for subsequent runs.
 
-## Single-owner forum on leadbbs.net
+## Existing leadbbs.net deployment
 
-The `leadbbs-demo` Worker serves the public site with a separate SQLite
-Durable Object. Visitors can read boards and topics. Registration is closed.
-Only `wool` can publish, reply, edit and open the native management panel
-for boards and categories. Uploads, SQL tools, account creation, installers
-and test helpers remain unavailable on the public site. HTTP requests for
-pages redirect to HTTPS. Authentication is available on the custom domain
-and on the disposable local test site.
-
-### First sign-in
-
-1. Open [the activation page](https://leadbbs.net/owner/setup) on leadbbs.net.
-   Enter the private one-time code and choose a password of 14–128 characters.
-   Keep the code out of chat, issues, URLs and Git. Discard it after activation.
-2. Use [the login page](https://leadbbs.net/owner/login) for subsequent visits.
-   The top navigation includes **发新帖** to start a topic, **回复** to reply,
-   **编辑** to edit and **管理中心** for the administration panel.
-3. Click **wool** to change the password or **退出** to sign out. Each new
-   login or password change invalidates the previous session. Sessions have an
-   eight-hour lifetime. The cookie is Secure, HttpOnly and SameSite=Strict.
-
-The v2 seed preserves [非官方网站](https://leadbbs.net/mini/Default.asp?Action=a&b=100&id=2260955),
-originally posted by wool on 2026-07-30 at 23:51:53. The v3 migration verifies
-the existing post and empty user table, creates user 1, and links the post
-in one transaction. The public ASP configuration makes wool the supervisor.
-The Worker verifies the password in SQLite with salted PBKDF2 and uses
-independent random legacy credentials inside the object. ASP never sees
-the owner's chosen password or browser session. Guests and the owner have
-separate server-side ASP sessions. No provisioning occurs on the private
-staging site.
-
-For a new empty deployment, provision `OWNER_SETUP_HASH` with the hex SHA-256
-digest of a fresh 32-byte random value encoded as unpadded base64url.
-The input to SHA-256 is the text the owner types, without a trailing newline.
-Only a digest belongs in the deployment configuration. The object stores it
-on first initialization. Provisioning again cannot overwrite a password or
-re-enable a consumed code. There is no public account recovery endpoint.
-
-### Testing and deployment
-
-Run `npm run demo:check` after `npm run build`. Use Playwright Chromium or set
-`LEADBBS_CHROMIUM` to a local executable. A fresh local SQLite object tests
-activation, password changes, session revocation, admin access and real
-publishing. The write tests run only on loopback with a random local code.
-
-Publish with the explicit `demo` target or the `[demo] ` prefix on the
-isolated CI branch. The public checks run without owner credentials and
-leave the activation form untouched. The custom domain and workers.dev
-address are independent routes to the same public Worker. Disabling only
-workers.dev leaves the custom domain active.
-
-## Guest performance and timing
-
-Both guest packages compile the forum index, board and topic during the
-build. `precompile.mjs` runs the same Wasm binary that will serve requests.
-The object imports each program from the private bundle on first use and
-sets `X-ASP-Program: precompiled` on that response. Subsequent requests reuse
-AxonASP's in-memory script cache. The guest index calls the original sidebar
-query directly so a generated include cannot invalidate the compiled pages.
-Every page request still executes ASP and queries SQLite. The full local
-fixture retains the editable includes and compiles scripts on demand.
-
-The public footer preserves LeadBBS's ASP timer and SQL query count.
-Cloudflare's clock can stay fixed during CPU work, so `0.0000` is possible.
-The extra **Worker round trip** and `Server-Timing: forum;dur=…` measure
-elapsed milliseconds from dispatch to receipt of the Durable Object's
-response. This includes internal network time and queueing. It excludes
-the visitor's connection, HTML rewriting and browser rendering.
-
-Run `node measure.mjs https://<demo-host>/` from `cloudflare/` to measure
-the full HTML fetch for each route. The script reports the first request
-separately and the median of three repeats. The first request may hit a
-warm object. CI waits for the deployed version tag on a static asset
-before measuring. Compare runs from the same location when possible, since
-the Durable Object lives in one region and runner locations can change.
-
-These [baseline](https://github.com/leadbbs/leadbbs/actions/runs/50710692757)
-and [precompiled](https://github.com/leadbbs/leadbbs/actions/runs/50711683746)
-samples used separate GitHub runners. All values are milliseconds for the
-HTML response. The index was requested first. The board and topic
-then used the same running object.
-
-| Page | First before | First after | Repeat median before | Repeat median after |
-| --- | ---: | ---: | ---: | ---: |
-| Forum index | 1857 | 1171 | 115 | 146 |
-| Board | 3529 | 134 | 128 | 104 |
-| Topic | 2658 | 146 | 122 | 140 |
-
-The largest gain was on first visits to the board and topic. Repeat
-times varied in both directions. The first index request still spent
-838 ms waiting for the object, including Wasm startup.
-
-## What remains before production
-
-- Verify Cloudflare accepts the full bundle and measure cold starts, CPU,
-  total isolate memory, upload sizes, backup sizes and concurrency. The local
-  `X-Wasm-Bytes` header measures linear memory only. Go's memory target is soft,
-  and JS buffers also consume memory. One hot forum serializes all dynamic
-  requests. ASP Application values reset on eviction, while saved sessions
-  and database changes survive.
-- Verify remote storage, backup and restore before considering a cutover.
-  Uploads share the database's storage quota. Activating R2 on the account
-  alone does not enable mirroring. That would also require an `UPLOADS`
-  bucket binding and a plan to copy existing files. Run
-  `node fs/test.mjs --r2` to exercise the optional mirror locally.
-  QQ login, Alipay and outbound email remain outside local parity. Both SQLite
-  hosts skip the legacy MSXML admin update check.
+The maintainer-only `demo` job uses the original Worker and Durable Object.
+It requires an already activated database. Its migration writes the missing
+configuration, keeps the administrator verifier and discussions and retires
+the original activation endpoint. It refuses an empty database. Only GET
+requests are used for live verification. The fresh installation procedure
+above is independent of that job.
 
 ## Upstream source
 
