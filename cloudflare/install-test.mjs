@@ -115,9 +115,14 @@ export async function checkInstalled(browser, base, {username, password}) {
     await fill(page, '#login_form input[name=pass]', password);
     await click(page, '#login_form [type=submit]');
     assert.equal(new URL(page.url()).pathname.toLowerCase(), '/boards.asp');
-    await visit(page, admin);
+    const manage = page.locator('a.head_manage');
+    assert.ok(await manage.isVisible(), 'The administrator needs a visible way into management');
+    assert.equal(new URL(await manage.getAttribute('href'),page.url()).pathname.toLowerCase(),admin);
+    await click(page, 'a.head_manage');
     assert.equal(await page.locator('iframe#mainFrame').count(), 0);
     await rejectPost(page, admin, {password}, [403], other);
+    await rejectPost(page, '/owner/verify', {password:randomUUID()}, [401]);
+    await rejectPost(page, '/manage/Database/BackupDatabase.asp', {}, [403]);
     await fill(page, 'input[name=password]', password);
     await click(page, 'button[type=submit]');
     assert.equal(await page.locator('iframe#mainFrame').count(), 1, 'Missing management dashboard');

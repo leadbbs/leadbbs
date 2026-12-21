@@ -101,9 +101,10 @@ export class Forum extends ForumBase {
       if (!['/owner/verify','/owner/password','/owner/logout'].includes(path)) return denied();
       return ownerAction(request,sql,owner,path.slice(7));
     }
+    const unlocked = elevated(sql,owner);
     if (management(path)) {
       if (!owner) return denied();
-      if (!elevated(sql,owner)) return post ? denied(403) : challenge('verify');
+      if (!unlocked) return post ? denied(403) : challenge('verify');
       const blocked = await checkMaintenance(request);
       if (blocked) return blocked;
     }
@@ -140,7 +141,7 @@ export class Forum extends ForumBase {
         this.supervisor).one();
       headers.set('X-Forum-Owner',pass);
       headers.set('X-Forum-Name',this.supervisor);
-      if (management(path)) headers.set('X-Forum-Manage','1');
+      if (unlocked) headers.set('X-Forum-Manage','1');
     }
     const session = owner || guest;
     if (session?.asp) jar.set('ASPSESSIONID',session.asp);

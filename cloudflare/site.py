@@ -35,7 +35,11 @@ If Len(Request.ServerVariables("HTTP_X_FORUM_OWNER")) = 32 Then
     GBL_CHK_Pass = Request.ServerVariables("HTTP_X_FORUM_OWNER")
     GBL_CookiePassFlag = 0
     GBL_CHK_Flag = 1
-    If Request.ServerVariables("HTTP_X_FORUM_MANAGE") = "1" Then Session(DEF_MasterCookies & "Manager") = "manage"
+    If Request.ServerVariables("HTTP_X_FORUM_MANAGE") = "1" Then
+        Session(DEF_MasterCookies & "Manager") = "manage"
+    Else
+        Session(DEF_MasterCookies & "Manager") = ""
+    End If
 End If
 
 Sub GetUserNamePassword''')
@@ -48,6 +52,11 @@ Sub GetUserNamePassword''')
         Exit Function
     End If
     If GBL_UDT(12) & "" <> ""''')
+        # Show the supervisor the way into management before reauthentication.
+        # All permission checks, including CheckSupervisorUserName, stay in force.
+        nav = 'If CheckSupervisorUserName() = 1 Then\n\t\t\t\t\tResponse.Write "<a href='
+        source = replace_once(source, nav, nav.replace('CheckSupervisorUserName() = 1',
+                              'Len(Request.ServerVariables("HTTP_X_FORUM_OWNER")) = 32'))
         data = replace_once(source, '\tCheckPass = GBL_UserID\nREM *******Chat Start',
                             '\tCheckPass = GBL_UserID\n\tResponse.AddHeader "X-Forum-Member", CStr(GBL_UserID)\nREM *******Chat Start').encode()
     if path.startswith('inc/css/') and path.endswith('.css'):

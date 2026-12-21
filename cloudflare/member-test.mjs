@@ -89,6 +89,7 @@ export async function testMember(browser, base, persist) {
     assert.equal((await member.goto('/Boards.asp')).status(), 200);
     const text = await member.locator('.head_top').textContent();
     assert.ok(text.includes(name) && text.includes('退出'), 'Member login failed');
+    assert.equal(await member.locator('a.head_manage').count(),0);
     for (const path of ['/manage/', '/manage/default.asp', '/manage/Database/BackupDatabase.asp',
       '/data/backup/leadbbs_20260101000000.sql', '/test/browser/helpers/q.asp']) {
       const r = await member.request.get(path, {maxRedirects:0});
