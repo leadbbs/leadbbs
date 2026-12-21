@@ -4,13 +4,15 @@ import { leadSQL } from './sql.js';
 import { installFS } from './fs/index.js';
 import { unpack } from './files.js';
 
-function database(storage, fixture) {
+function database(storage, fixture, migrate) {
   const sql = storage.sql;
   storage.transactionSync(() => {
     sql.exec('CREATE TABLE IF NOT EXISTS lead_version (id INTEGER PRIMARY KEY)');
-    if (sql.exec('SELECT id FROM lead_version').toArray().length) return;
-    for (const statement of JSON.parse(fixture)) sql.exec(statement);
-    sql.exec('INSERT INTO lead_version VALUES(1)');
+    if (!sql.exec('SELECT id FROM lead_version').toArray().length) {
+      for (const statement of JSON.parse(fixture)) sql.exec(statement);
+      sql.exec('INSERT INTO lead_version VALUES(1)');
+    }
+    migrate?.(sql);
   });
   return (query, params) => leadSQL(sql, query, params);
 }
@@ -24,11 +26,11 @@ const mime = {
 
 // One forum per Worker, hence a single Go runtime, ASP Application and SQL binding.
 export class ForumBase {
-  constructor(ctx, env, bundle, fixture) {
+  constructor(ctx, env, bundle, fixture, migrate) {
     this.ctx = ctx;
     this.trace = env.TRACE;
     if (this.trace) console.log('Starting AxonASP');
-    globalThis.leadSQL = database(ctx.storage, fixture);
+    globalThis.leadSQL = database(ctx.storage, fixture, migrate);
     // Only the build's trusted data module supplies bytecode. Never consult
     // the mutable filesystem or request body for a compiled program.
     const files = [];

@@ -6,6 +6,12 @@ a:not([href]), .clicktext, .forum_options {cursor:default}
 .main {min-height:210px}
 @media(max-width:970px) {
  .area {width:96%}
+ .anc_table > tbody, .anc_table > tbody > tr, .anc_table .tdright {display:block}
+ .anc_table > tbody > tr:first-child {display:flex; align-items:center}
+ .anc_table .tdleft.a_userinfotd {display:block; width:auto; border:0; font-weight:bold}
+ .anc_table .a_seximg {display:none}
+ .anc_table .a_ancinfotd {flex:1}
+ .a_content a {display:inline-block; max-width:100%}
  .content_side_right, .b_list td:nth-child(2), .a_userinfo, .a_userinfotd, .anc_table .tdleft, .b_anc_master {display:none}
  .content_main_right, .content_main_2_right, .content_main_body {float:none; width:100%; margin:0; padding:0}
  .head_top {font-size:12px}

@@ -2,6 +2,7 @@
 // Include the first request separately. Timings include network and transfer.
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { topic } from './demo-topic.js';
 const [demo, reference] = process.argv.slice(2);
 const tag = process.env.DEMO_TAG;
 // The previous Worker can still return HTTP 200 during rollout. Poll only
@@ -16,7 +17,7 @@ if (tag) {
     await sleep(3000);
   }
 }
-const routes = [['Forum', '/'], ['Board', '/b/b.asp?B=100'], ['Topic', '/a/a.asp?B=100&ID=1']];
+const routes = [['Forum', '/'], ['Board', '/b/b.asp?B=100'], ['Topic', topic]];
 if (reference) routes.unshift(['Reference', reference]);
 for (const [name, path] of routes) {
   const times = [], durations = [];

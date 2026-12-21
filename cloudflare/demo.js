@@ -1,12 +1,13 @@
 // Public, read-only guest demo. Separate script, object namespace and database.
 // Only three fixed requests ever reach ASP. No visitor input reaches the VM.
 import {ForumBase, routeForum} from './forum.js';
+import {seedDemoTopic, title, topic, miniTopic, topicLinks} from './demo-topic.js';
 import bundle from './.stage/private.bin';
 import fixture from './.stage/seed.txt';
 
 export class Forum extends ForumBase {
   constructor(ctx, env) {
-    super(ctx, env, bundle, fixture);
+    super(ctx, env, bundle, fixture, seedDemoTopic);
   }
 
   async serve(request) {
@@ -22,10 +23,11 @@ export class Forum extends ForumBase {
 }
 
 const board = '/b/b.asp?B=100';
-const topic = '/a/a.asp?B=100&ID=1';
 const pages = new Map([
   ['/', '/Boards.asp'], ['/boards.asp', '/Boards.asp'],
-  [board.toLowerCase(), board], [topic.toLowerCase(), topic]
+  [board.toLowerCase(), board], [topic.toLowerCase(), topic],
+  [miniTopic.toLowerCase(), topic], ['/a/a.asp?b=100&id=1', topic],
+  ['/mini/default.asp', '/Boards.asp'], ['/mini/default.asp?action=b&b=100', board]
 ]);
 const common = {
   'X-Content-Type-Options': 'nosniff',
@@ -58,16 +60,25 @@ function render(response, path, elapsed) {
         if (/^on|^target$|^srcset$/i.test(attr)) el.removeAttribute(attr);
       }
     }})
-    .on('title', {element: el => el.setInnerContent((path === topic ? 'Welcome to LeadBBS · ' :
+    .on('title', {element: el => el.setInnerContent((path === topic ? title + ' · ' :
       path === board ? '综合讨论 · ' : '') + 'LeadBBS 论坛')})
     .on('head', {element(el) {
       el.prepend('<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">', {html:true});
       el.append('<link rel="stylesheet" href="/demo.css"><link rel="icon" href="/images/state/tpc.gif">', {html:true});
     }})
     .on('link', {element(el) { el.setAttribute('href','/inc/css/01002.css'); }})
+    .on('img', {element(el) {
+      // The mini index aliases the forum root, which emits relative images.
+      const src = el.getAttribute('src');
+      if (src?.startsWith('images/')) el.setAttribute('src', '/' + src);
+    }})
     .on('a', {element(el) {
       const href = el.getAttribute('href');
       if (href == null) return;
+      if (path === topic && topicLinks.includes(href)) {
+        el.setAttribute('rel', 'noopener noreferrer');
+        return;
+      }
       const dest = new URL(href.replaceAll('&amp;', '&'), 'https://demo.invalid' + path);
       const key = (dest.pathname + dest.search).toLowerCase().replace(/&lastpage=1$/, '');
       const target = pages.get(key);

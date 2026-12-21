@@ -141,9 +141,18 @@ protected Worker and SQLite object in place for subsequent runs.
 ## Public read-only demo
 
 `leadbbs-demo` is a separate Worker with its own SQLite-backed Durable Object.
-It uses the sanitized guest sample and runs the ASP pages through AxonASP on
-each visit. Navigate from `/` to `/b/b.asp?B=100` to `/a/a.asp?B=100&ID=1`.
-The gateway accepts only the fixed guest routes and the bundled skin. Visitor
+Its single topic is [非官方网站](https://leadbbs.net/mini/Default.asp?Action=a&b=100&id=2260955)
+by wool, posted 2026-07-30 23:51:53. The public seed in `demo-topic.js`
+upgrades the known v1 sample in the same SQLite transaction on both new
+and existing objects. The v2 marker prevents a repeat import. Only the public
+byline, time, content and two links are preserved. No account was imported.
+The private staging fixture keeps its placeholder.
+
+Navigate from `/` to `/b/b.asp?B=100` to `/a/a.asp?B=100&ID=2260955`.
+The original `/mini/Default.asp?Action=a&b=100&id=2260955` link and the
+former demo topic URL also serve this page. The mini index and board
+use the same responsive ASP views. The gateway accepts only the fixed
+guest routes and the bundled skin. Visitor
 cookies, addresses and arbitrary parameters never enter ASP. The anonymous
 reader session stays inside the object. Login, administration, posting,
 uploads and test helpers are unavailable.

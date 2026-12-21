@@ -81,27 +81,3 @@ jobs:
           node measure.mjs "$DEMO_ORIGIN"
           node demo-browser.mjs "$DEMO_ORIGIN"
           echo "::notice::Live public forum navigation passed in Chromium."
-
-  source-post:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[source] ')
-    name: Verify the original public topic before seeding
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions: {}
-    steps:
-      - name: Read the public title, byline and message
-        run: |
-          python3 - <<'PY'
-          import json, re, urllib.request
-          url = 'https://leadbbs.net/mini/Default.asp?Action=a&b=100&id=2260955'
-          with urllib.request.urlopen(url, timeout=25) as response:
-              page = response.read().decode('utf-8')
-          author = re.search(r'id="authorposton2260955"[^>]*>(.*?)</em>', page, re.S)
-          message = re.search(r'id="postmessage_2260955"[^>]*>(.*?)\s*</div>\s*</div>\s*</div>\s*<div class="box pd2 mbn">', page, re.S)
-          if not author or not message:
-              raise ValueError('Unexpected topic format')
-          body = re.sub(r'<script\b.*?</script>', '', message[1], flags=re.I|re.S).strip()
-          public = json.dumps([author[1], body], ensure_ascii=False)
-          for i in range(0, min(len(public), 20000), 1500):
-              print('::notice::Topic part %02d ' % (i//1500) + public[i:i+1500].replace('%','%25'))
-          PY

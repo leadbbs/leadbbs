@@ -15,7 +15,10 @@ export async function browse(base, {fresh = false} = {}) {
   try {
     const context = await browser.newContext({serviceWorkers: 'block'});
     for (const [path, method] of [['/manage/default.asp','GET'], ['/test/browser/helpers/q.asp','GET'],
-                                  ['/a/a.asp?B=100&ID=1','POST'], ['/User/Login.asp','GET']]) {
+                                  ['/a/a.asp?B=100&ID=2260955','POST'],
+                                  ['/mini/Default.asp?Action=a&b=100&id=2260955','POST'],
+                                  ['/mini/Default.asp?Action=a&b=100&id=2260956','GET'],
+                                  ['/mini/Default.asp?Action=a&b=100&id=2260955&extra=1','GET'], ['/User/Login.asp','GET']]) {
       const result = await context.request.fetch(new URL(path, url).href, {method, maxRedirects: 0});
       assert.equal(result.status(), 404, 'Disabled route should be inaccessible');
     }
@@ -38,6 +41,7 @@ export async function browse(base, {fresh = false} = {}) {
       await page.waitForLoadState('load');
       const text = await page.locator('body').innerText();
       assert.ok(text.trim(), name + ' is empty');
+      assert.doesNotMatch(text, /Welcome to LeadBBS|This is a sample discussion|E2E113604/);
       const timing = page.locator('.pagebottom .createtime');
       assert.ok(await timing.isVisible(), name + ' has no visible processing time');
       assert.match(await timing.innerText(), /Page created in [0-9]+[.,][0-9]{4} seconds with [1-9][0-9]* queries\./);
@@ -66,11 +70,30 @@ export async function browse(base, {fresh = false} = {}) {
       assert.equal(home.headers()['x-demo-version'], 'local');
       assert.equal(home.headers()['x-asp-program'], 'precompiled');
     }
-    await checkPage('Board list');
-    const board = await follow('/b/b.asp?B=100', 'sample board');
-    assert.ok(board.includes('Welcome to LeadBBS'), 'Missing discussion title on board');
-    const topic = await follow('/a/a.asp?B=100&ID=1', 'sample topic');
-    assert.ok(topic.includes('This is a sample discussion.'), 'Missing discussion text on topic');
+    const index = await checkPage('Board list');
+    assert.ok(index.includes('非官方网站') && index.includes('wool'), 'Missing latest post on index');
+    const board = await follow('/b/b.asp?B=100', 'board');
+    assert.ok(board.includes('非官方网站') && board.includes('wool'), 'Missing post on board');
+    assert.equal(await page.locator('a.topictitle').count(), 1);
+    async function checkTopic(text) {
+      assert.ok(text.includes('2026-07-30 23:51:53'));
+      assert.equal(await page.locator('.a_anctitle').innerText(), '非官方网站');
+      const author = page.locator('.a_author');
+      assert.ok(await author.isVisible());
+      assert.equal((await author.innerText()).trim(), 'wool');
+      const body = page.locator('#Content2260955');
+      assert.equal((await body.innerText()).replace(/\s+/g, ' '),
+        '官方网站：https://www.leadbbs.com/ （仅存论坛代码压缩包）、 部署到Linux：https://github.com/leadbbs/leadbbs （非官方，无维护，仅留作纪念）');
+      assert.deepEqual(await body.locator('a').evaluateAll(as => as.map(a => a.href)),
+        ['https://www.leadbbs.com/', 'https://github.com/leadbbs/leadbbs']);
+    }
+    await checkTopic(await follow('/a/a.asp?B=100&ID=2260955', 'topic'));
+    await page.setViewportSize({width:390, height:844});
+    await page.goto(new URL('/mini/default.asp', url).href);
+    await checkPage('Mini index');
+    await page.goto(new URL('/mini/Default.asp?Action=a&b=100&id=2260955', url).href);
+    await checkTopic(await checkPage('Original topic link'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.equal((await context.cookies()).filter(c => c.name === 'ASPSESSIONID').length, 0);
     console.log('Public guest navigation passed in Chromium.');
   } finally {
