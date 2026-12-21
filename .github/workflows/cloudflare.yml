@@ -27,8 +27,12 @@ jobs:
           import json, os, re, urllib.error, urllib.request
           account = os.environ['CLOUDFLARE_ACCOUNT_ID'].strip()
           token = os.environ['CLOUDFLARE_API_TOKEN'].strip()
+          def error(message):
+              print('::error::' + message)
           if not token or not re.fullmatch(r'[0-9a-fA-F]{32}', account):
-              raise SystemExit('Check the Cloudflare token and 32-character account ID secrets.')
+              error('Check CLOUDFLARE_API_TOKEN.' if not token else 'CLOUDFLARE_ACCOUNT_ID must be a 32-character account ID.')
+              raise SystemExit(1)
+          failures = 0
           for product, path in [('Workers', 'workers/scripts'), ('R2', 'r2/buckets'), ('workers.dev', 'workers/subdomain')]:
               req = urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/' + account + '/' + path,
                                            headers={'Authorization': 'Bearer ' + token})
@@ -36,9 +40,23 @@ jobs:
                   with urllib.request.urlopen(req, timeout=30) as response:
                       data = json.load(response)
               except urllib.error.HTTPError as exc:
-                  raise SystemExit(f'{product} returned HTTP {exc.code}. Check permissions and service activation.') from None
+                  try:
+                      codes = [int(item['code']) for item in json.load(exc)['errors']]
+                  except (KeyError, ValueError, TypeError):
+                      codes = []
+                  error(f'{product} returned HTTP {exc.code}, Cloudflare codes {codes}. Check permissions and service activation.')
+                  failures += 1
+                  continue
+              except (OSError, ValueError) as exc:
+                  error(f'{product} request failed ({type(exc).__name__}).')
+                  failures += 1
+                  continue
               if not data.get('success'):
-                  raise SystemExit(f'{product} access check failed.')
-              if product == 'workers.dev' and not data['result'].get('subdomain'):
-                  raise SystemExit('Set up a workers.dev subdomain in the Cloudflare dashboard.')
-              print(f'{product} access verified.')
+                  error(f'{product} access check failed.')
+                  failures += 1
+              elif product == 'workers.dev' and not data['result'].get('subdomain'):
+                  error('Set up a workers.dev subdomain in the Cloudflare dashboard.')
+                  failures += 1
+              else:
+                  print(f'::notice::{product} access verified.')
+          raise SystemExit(bool(failures))
