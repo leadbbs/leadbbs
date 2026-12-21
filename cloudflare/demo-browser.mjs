@@ -24,10 +24,11 @@ export async function browse(base, {fresh = false} = {}) {
     }
     const page = await context.newPage();
     const failures = new Set();
+    const file = request => new URL(request.url()).pathname.replace(/[^./a-z0-9_-]/gi, '');
     context.on('page', () => failures.add('unexpected second tab'));
-    context.on('requestfailed', req => failures.add('failed ' + req.resourceType()));
+    context.on('requestfailed', req => failures.add('failed ' + req.resourceType() + ' ' + file(req)));
     context.on('response', res => {
-      if (res.status() >= 400) failures.add(res.request().resourceType() + ' HTTP ' + res.status());
+      if (res.status() >= 400) failures.add(file(res) + ' HTTP ' + res.status());
     });
     await context.route('**/*', route => {
       const request = route.request();
@@ -103,5 +104,12 @@ export async function browse(base, {fresh = false} = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv.length !== 3) throw new Error('Usage: node demo-browser.mjs <https-url>');
-  await browse(process.argv[2]);
+  try {
+    await browse(process.argv[2]);
+  } catch (error) {
+    const line = error.stack?.match(/demo-browser\.mjs:\d+/)?.[0] || 'browser';
+    const message = error.message.replace(/https?:\/\/[^ ]+/g, '[url]').replace(/[\r\n%]/g, ' ').slice(0,400);
+    console.log('::error::' + line + ' ' + message);
+    process.exitCode = 1;
+  }
 }
