@@ -38,6 +38,9 @@ export async function browse(base) {
       await page.waitForLoadState('load');
       const text = await page.locator('body').innerText();
       assert.ok(text.trim(), name + ' is empty');
+      const timing = page.locator('.pagebottom .createtime');
+      assert.ok(await timing.isVisible(), name + ' has no visible processing time');
+      assert.match(await timing.innerText(), /Page created in [0-9]+[.,][0-9]{4} seconds with [1-9][0-9]* queries\./);
       const posts = await page.locator('form[method="post" i], [formmethod="post" i]').count();
       assert.equal(posts, 0, name + ' exposes a posting form');
       assert.equal(failures.size, 0, name + ' failed checks: ' + [...failures].join(', '));

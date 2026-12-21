@@ -22,3 +22,6 @@ a:not([href]), .clicktext, .forum_options {cursor:default}
 .forumname a[href], a.topictitle, .content_side_box a[href] {color:#006495}
 a[href]:hover {text-decoration:underline}
 .layerico, .boards_bbsinfo_2 .layer_item_title::after {display:none}
+.pagebottom .copyright {display:block; color:#526f86}
+.pagebottom .createtime {display:block; margin-top:3px; color:#536c80; font:12px/1.6 Arial,sans-serif}
+.pagebottom .createtime span {white-space:nowrap}

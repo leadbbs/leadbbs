@@ -34,10 +34,12 @@ const common = {
   'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 };
 
-function render(response, path) {
+function render(response, path, elapsed) {
   const headers = new Headers(common);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
+  headers.set('Server-Timing', 'forum;dur=' + elapsed + ';desc="Durable Object round trip"');
+  if (response.headers.has('X-ASP-Program')) headers.set('X-ASP-Program', 'precompiled');
   headers.set('X-Wasm-Bytes', response.headers.get('X-Wasm-Bytes'));
   const html = new Response(response.body, {headers});
   const rewriter = new HTMLRewriter();
@@ -47,7 +49,7 @@ function render(response, path) {
     '.layer_onclickitem', '.a_topicad', '.ld_share', '.a_box_list', '.a_floor .layerico',
     '.a_ancinfo a', '.layerico', '.b_edit_boardinfo', '.post', '.elist', '.bottom_ad',
     '.return_top_layout', '.content_side_box:first-child', '.b_assort .clicktext',
-    '#followAssort', '#follow0'
+    '#followAssort', '#follow0', '.pagebottom .version', '.createtime div'
   ]) rewriter.on(selector, {element: el => el.remove()});
 
   return rewriter
@@ -76,8 +78,14 @@ function render(response, path) {
     .on('.head_top', {element(el) {
       el.setInnerContent('<nav><a href="/">LeadBBS 论坛</a>　›　<a href="' + board + '">综合讨论</a></nav><span>只读演示 · Read-only demo</span>', {html:true});
     }})
-    .on('.pagebottom', {element(el) {
-      el.setInnerContent('<div class="area"><a href="/">论坛首页</a>　·　LeadBBS 9.2　·　AxonASP on Cloudflare Workers</div>', {html:true});
+    // Preserve the original PageExeCuteInfo text and query count. Cloudflare
+    // may freeze Timer during CPU work, so also show the measured object call.
+    .on('.pagebottom .copyright', {element(el) {
+      el.setInnerContent('<a href="/">论坛首页</a>　·　LeadBBS 9.2　·　AxonASP on Cloudflare Workers', {html:true});
+    }})
+    .on('.createtime', {element(el) {
+      el.setAttribute('title', 'LeadBBS ASP Timer. The Workers clock advances during I/O.');
+      el.append('<span title="Worker to Durable Object and back"> · Worker round trip: ' + elapsed + ' ms</span>', {html:true});
     }})
     .transform(html);
 }
@@ -92,9 +100,10 @@ export default {
     let response;
     if (path) {
       try {
+        const start = Date.now();
         const data = await routeForum(new Request('https://demo.invalid' + path), env, '192.0.2.1');
         if (data.status !== 200) throw new Error('Render failed');
-        response = render(data, path);
+        response = render(data, path, Math.max(0, Date.now() - start));
       } catch (error) { console.error(String(error));
         return new Response('Forum temporarily unavailable', {status:503, headers:common});
       }

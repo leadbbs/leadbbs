@@ -22,7 +22,14 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 }));
 try {
   await mf.ready;
-  await smoke((path, init) => mf.dispatchFetch('https://stage.example' + path, init), token);
+  const results = await smoke(async (path, init) => {
+    const res = await mf.dispatchFetch('https://stage.example' + path, init);
+    if (res.ok && path.includes('.asp') && res.headers.get('X-ASP-Program') !== 'precompiled') {
+      throw new Error('Expected precompiled program for ' + path);
+    }
+    return res;
+  }, token);
+  console.log('First render in workerd', results);
 } finally {
   await mf.dispose();
 }

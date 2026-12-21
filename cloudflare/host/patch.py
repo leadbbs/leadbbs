@@ -70,3 +70,6 @@ cache.write_text(replace_once(cache.read_text(), 'if runtime.GOOS == "windows" {
 cache.write_text(replace_once(cache.read_text(),
     "vm := NewVM(program.Bytecode, program.Constants, program.GlobalCount)",
     "vm := NewVM(append([]byte(nil), program.Bytecode...), program.Constants, program.GlobalCount)"))
+
+# Expose the engine's internal binary cache to the read-only guest build.
+(vm / 'lead_guest_wasm.go').write_bytes(Path(__file__).with_name('programs.go').read_bytes())

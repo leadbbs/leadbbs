@@ -8,8 +8,8 @@
     "test": "bash test.sh",
     "probe": "bash build.sh --probe",
     "check": "node host/test.mjs && node fs/test.mjs",
-    "stage:check": "python3 bundle.py --stage && wrangler deploy --config wrangler.stage.json --dry-run --outdir .stage/dist && node stage-test.mjs",
-    "demo:check": "python3 bundle.py --stage && python3 demo-assets.py && wrangler deploy --config wrangler.demo.json --dry-run --outdir .stage/public-dist && node demo-local.mjs"
+    "stage:check": "python3 bundle.py --stage && node precompile.mjs && wrangler deploy --config wrangler.stage.json --dry-run --outdir .stage/dist && node stage-test.mjs",
+    "demo:check": "python3 bundle.py --stage && node precompile.mjs && python3 demo-assets.py && wrangler deploy --config wrangler.demo.json --dry-run --outdir .stage/public-dist && node demo-local.mjs"
   },
   "devDependencies": {
     "miniflare": "5.20261216.0",

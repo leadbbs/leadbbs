@@ -2,21 +2,7 @@ import './.build/wasm_exec.js';
 import wasm from './.build/forum.wasm';
 import { leadSQL } from './sql.js';
 import { installFS } from './fs/index.js';
-
-function* unpack(bytes) {
-  const view = new DataView(bytes);
-  const decoder = new TextDecoder();
-  let at = 0;
-  while (at < bytes.byteLength) {
-    const nameLength = view.getUint16(at, true);
-    const length = view.getUint32(at + 2, true);
-    at += 6;
-    const name = decoder.decode(new Uint8Array(bytes, at, nameLength));
-    at += nameLength;
-    yield [name, new Uint8Array(bytes, at, length)];
-    at += length;
-  }
-}
+import { unpack } from './files.js';
 
 function database(storage, fixture) {
   const sql = storage.sql;
@@ -43,7 +29,15 @@ export class ForumBase {
     this.trace = env.TRACE;
     if (this.trace) console.log('Starting AxonASP');
     globalThis.leadSQL = database(ctx.storage, fixture);
-    this.vfs = installFS(unpack(bundle), ctx.storage, env.UPLOADS);
+    // Only the build's trusted data module supplies bytecode. Never consult
+    // the mutable filesystem or request body for a compiled program.
+    const files = [];
+    this.compiled = new Map();
+    for (const [path, bytes] of unpack(bundle)) {
+      if (path.startsWith('/bytecode/')) this.compiled.set(path.slice(9), bytes);
+      else files.push([path, bytes]);
+    }
+    this.vfs = installFS(files, ctx.storage, env.UPLOADS);
     const go = new Go();
     this.instance = new WebAssembly.Instance(wasm, go.importObject);
     go.run(this.instance);
@@ -93,6 +87,13 @@ export class ForumBase {
       method: request.method, url: request.url, headers: Object.fromEntries(headersIn),
       body: new Uint8Array(await request.arrayBuffer()), remoteAddr
     };
+    const file = '/www' + path.toLowerCase();
+    const compiled = this.compiled.get(file);
+    if (compiled) {
+      const error = leadGuestProgram(file, compiled);
+      if (error) throw new Error(error);
+      this.compiled.delete(file);
+    }
     let result;
     try {
       result = await leadRequest(input);
@@ -109,6 +110,7 @@ export class ForumBase {
       if (/^(?:connection|transfer-encoding|content-length)$/i.test(name)) continue;
       for (const value of values) out.append(name, value);
     }
+    if (compiled) out.set('X-ASP-Program', 'precompiled');
     out.set('X-Wasm-Bytes', String(this.instance.exports.mem.buffer.byteLength));
     return new Response(request.method === 'HEAD' || [204,205,304].includes(status) ? null : body,
       {status, headers: out});

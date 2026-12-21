@@ -8,6 +8,7 @@ export function createLocalForum({ persist, port = 0, bundle }) {
     modules: [
       { type: 'ESModule', path: 'worker.js' },
       { type: 'ESModule', path: 'forum.js' },
+      { type: 'ESModule', path: 'files.js' },
       { type: 'ESModule', path: 'fs/index.js' },
       { type: 'ESModule', path: 'sql.js' },
       { type: 'ESModule', path: '.build/wasm_exec.js' },

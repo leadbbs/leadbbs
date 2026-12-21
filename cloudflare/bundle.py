@@ -34,6 +34,23 @@ def fixture():
     (BUILD / destination).write_text(json.dumps(statements, ensure_ascii=False))
 
 
+def guest_page(path, data):
+    """Render the read-only sidebar from SQL without rewriting an ASP include."""
+    if path not in ('boards.asp', 'b/b.asp'):
+        return data
+    text, n = re.subn(r'<!--#include file="(?:\.\./)?inc/IncHtm/Boards_Side\.asp"-->', '', data.decode())
+    if n != 1:
+        raise ValueError(f'Unexpected sidebar in {path}')
+    if path == 'boards.asp':
+        # Keep the original Boards_Side_Setup.asp query and Response.Write.
+        # Skip the five-minute cache writer and its on-disk cache check.
+        start = text.index('Sub Boars_Side_Box_MakeFile(side)')
+        end = text.index('Str = "<" & "%"', start)
+        text = (text[:start] + text[start:end].replace('Boars_Side_Box_MakeFile', 'Boars_Side_Box') +
+                'End Sub\n\n' + text[text.index('Sub Main', end):])
+    return text.encode()
+
+
 def guest_scripts(entries):
     """Package only the approved pages and their transitive static includes."""
     files = {name.lower(): name for name in entries}
@@ -102,7 +119,7 @@ def bundle():
                 data = config.encode()
         else:
             data = f.read_bytes()
-        entries['/www/' + path] = data
+        entries['/www/' + path] = guest_page(key, data) if STAGING else data
     if STAGING:
         entries = guest_scripts(entries)
     else:

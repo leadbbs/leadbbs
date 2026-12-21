@@ -220,12 +220,38 @@ func request(_ js.Value, args []js.Value) any {
 	return js.Global().Get("Promise").New(fn)
 }
 
+// The Node build passes a path to compile. The Worker passes a path plus
+// trusted bytes from the private module to populate the in-memory cache.
+func guestProgram(_ js.Value, args []js.Value) any {
+	file := args[0].String()
+	if len(args) == 2 {
+		data := make([]byte, args[1].Get("byteLength").Int())
+		js.CopyBytesToGo(data, args[1])
+		if err := scripts.ImportGuestProgram(file, RootDir, data); err != nil {
+			return err.Error()
+		}
+		return nil
+	}
+	program, err := scripts.LoadOrCompileWithOptions(file, axonvm.ScriptCompileOptions{IncludeSiteRoot: RootDir})
+	if err != nil {
+		return err.Error()
+	}
+	data, err := axonvm.ExportGuestProgram(program)
+	if err != nil {
+		return err.Error()
+	}
+	out := js.Global().Get("Uint8Array").New(len(data))
+	js.CopyBytesToJS(out, data)
+	return out
+}
+
 func main() {
 	debug.SetMemoryLimit(62 << 20)
 	asp.SetSessionStorageDir("/sessions")
 	axonvm.SetInternalErrorLogEnabled(false)
 	scripts.SetEngineConfig(ServerEngineMode, []string{".asp"}, ExecuteAsVBScriptExtensions, ExecuteAsJavaScriptExtensions)
 	js.Global().Set("leadRequest", js.FuncOf(request))
+	js.Global().Set("leadGuestProgram", js.FuncOf(guestProgram))
 	js.Global().Set("leadInvalidate", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		scripts.Invalidate(args[0].String())
 		return nil

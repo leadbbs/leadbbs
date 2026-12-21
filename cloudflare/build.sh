@@ -33,6 +33,7 @@ else
   for adapter in ado fs host; do
     python3 "$adapter/patch.py" "$src"
   done
+  python3 host/optimize.py "$src"
   python3 bundle.py
 fi
 out="$PWD/.build/$target.wasm"
