@@ -16,13 +16,20 @@ OUT = Path('.site')
 PUBLIC = {'.gif', '.png', '.jpg', '.jpeg', '.bmp', '.ico', '.js', '.css', '.svg',
           '.swf', '.mp3', '.ttf', '.eot', '.woff', '.woff2', '.htm', '.html', '.wasm', '.xml'}
 # Static assets that can also be changed by the native administration panel.
-EDITABLE = ('inc/style', 'inc/css/', 'inc/templet/', 'inc/js/ad.js', 'inc/inchtm/', 'article/inc/cache/')
+EDITABLE = ('inc/style', 'inc/css/', 'inc/templet/', 'inc/js/ad.js', 'inc/inchtm/', 'article/inc/cache/',
+            'images/style/preview/')
 
 
 def application(path, data):
     data = installer_script(path, data)
     data = upload_script(path, data)
     data = maintenance_page(path, data)
+    if path == 'inc/js/common.js':
+        # Keep this preference on the current forum, including workers.dev
+        # subdomains. Match the host-only cookie sent by the ASP form fallback.
+        data = replace_once(data.decode(), 'cookieString = cookieString+";path=/; domain="+this.Domain();',
+                            'cookieString += ";path=/; " + (name === DEF_MasterCookies+"style" ? '
+                            '"Secure; SameSite=Lax" : "domain="+this.Domain());').encode()
     if path == 'user/inc/usertopic.asp':
         data = replace_once(data.decode(), 'name=pass tabindex=92 type=password maxlength=20',
                             'name=pass tabindex=92 type=password autocomplete="current-password"').encode()

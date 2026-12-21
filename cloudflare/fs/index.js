@@ -283,6 +283,9 @@ export function installFS(files, storage = null, bucket = null) {
   }
 
   return {
+    hasFile(path) {
+      return nodes.get(key(path))?.dir === false;
+    },
     read(path) {
       const node = nodes.get(key(path));
       if (node && !node.dir) return bytes(node);

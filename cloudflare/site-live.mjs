@@ -3,6 +3,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {checkBoard} from './board-test.mjs';
+import {testThemes} from './theme-test.mjs';
 
 const origin = 'https://leadbbs.net';
 const tag = process.env.DEMO_TAG;
@@ -12,7 +13,12 @@ try {
   const ctx = await browser.newContext({baseURL:origin,serviceWorkers:'block'});
   await ctx.route('**/*',route => {
     const req = route.request();
-    if (req.method() !== 'GET' || new URL(req.url()).origin !== origin) return route.abort();
+    const url = new URL(req.url());
+    // Native pub_command loads the read-only picker via AJAX POST. There
+    // is no style ID or confirmation field. The click only sets a local cookie.
+    const listStyles = req.method() === 'POST' && url.pathname === '/User/BoardStyle.asp' &&
+      ['?b=0&dir=/','?b=100&dir=/'].includes(url.search) && req.postData() === 'AjaxFlag=1';
+    if (url.origin !== origin || (req.method() !== 'GET' && !listStyles)) return route.abort();
     return route.continue();
   });
   const page = await ctx.newPage();
@@ -26,6 +32,10 @@ try {
   }
   await open('/');
   assert.ok(await page.locator('.head_top a[href*="login.asp" i]').count());
+  await open('/Boards.asp');
+  await page.waitForLoadState('load');
+  await testThemes(page);
+  console.log('::notice::Verified all eight theme previews, standard and extended styles, navigation and reset on leadbbs.net.');
   await open('/User/Login.asp');
   const username = page.locator('#login_form input[name=user]');
   assert.equal(await username.inputValue(),'');

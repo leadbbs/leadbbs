@@ -1,6 +1,7 @@
 // Exercise the packaged installer only on a disposable local Durable Object.
 import assert from 'node:assert/strict';
 import {testMaintenance} from './maintenance-test.mjs';
+import {testThemes, testThemeSwitch, testThemeForm} from './theme-test.mjs';
 import {randomUUID} from 'node:crypto';
 
 const wizard = '/install/default.asp';
@@ -93,6 +94,12 @@ export async function testInstall(browser, base, code) {
     await rejectPost(page, final, form, [404]);
   });
   const account = {username, password};
+  await withPage(browser, base, async page => {
+    await visit(page, '/Boards.asp');
+    await testThemes(page);
+    await testThemeForm(page);
+    console.log('Guest theme picker, previews, board navigation, fallback form and cookie checks passed.');
+  });
   await checkInstalled(browser, base, account);
   return account;
 }
@@ -115,6 +122,7 @@ export async function checkInstalled(browser, base, {username, password}) {
     await fill(page, '#login_form input[name=pass]', password);
     await click(page, '#login_form [type=submit]');
     assert.equal(new URL(page.url()).pathname.toLowerCase(), '/boards.asp');
+    await testThemeSwitch(page);
     const manage = page.locator('a.head_manage');
     assert.ok(await manage.isVisible(), 'The administrator needs a visible way into management');
     assert.equal(new URL(await manage.getAttribute('href'),page.url()).pathname.toLowerCase(),admin);
