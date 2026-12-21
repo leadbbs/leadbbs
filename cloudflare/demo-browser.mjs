@@ -26,7 +26,24 @@ export async function browse(base, {fresh = false} = {}) {
     const failures = new Set();
     const file = request => new URL(request.url()).pathname.replace(/[^./a-z0-9_-]/gi, '');
     context.on('page', () => failures.add('unexpected second tab'));
-    context.on('requestfailed', req => failures.add('failed ' + req.resourceType() + ' ' + file(req)));
+    let blockedInsights = 0;
+    let failedInsights = 0;
+    await page.addInitScript(() => {
+      window.insightsBlocked = false;
+      document.addEventListener('securitypolicyviolation', event => {
+        if (event.disposition === 'enforce' && event.effectiveDirective.startsWith('script-src') &&
+            event.blockedURI.startsWith('https://static.cloudflareinsights.com/beacon.min.js')) {
+          window.insightsBlocked = true;
+        }
+      });
+    });
+    context.on('requestfailed', req => {
+      if (req.resourceType() === 'script' && req.url().startsWith('https://static.cloudflareinsights.com/beacon.min.js')) {
+        failedInsights++;
+        return;
+      }
+      failures.add('failed ' + req.resourceType() + ' ' + file(req));
+    });
     context.on('response', res => {
       if (res.status() >= 400) failures.add(file(res) + ' HTTP ' + res.status());
     });
@@ -49,6 +66,7 @@ export async function browse(base, {fresh = false} = {}) {
       assert.match(await timing.innerText(), /Worker round trip: \d+ ms/);
       const posts = await page.locator('form[method="post" i], [formmethod="post" i]').count();
       assert.equal(posts, 0, name + ' exposes a posting form');
+      if (await page.evaluate(() => window.insightsBlocked)) blockedInsights++;
       assert.equal(failures.size, 0, name + ' failed checks: ' + [...failures].join(', '));
       return text.replace(/\s+/g, ' ');
     }
@@ -96,6 +114,8 @@ export async function browse(base, {fresh = false} = {}) {
     await checkTopic(await checkPage('Original topic link'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.equal((await context.cookies()).filter(c => c.name === 'ASPSESSIONID').length, 0);
+    console.log('::notice::Cloudflare Insights beacon failures ' + failedInsights + ', pages with browser-confirmed CSP blocks ' + blockedInsights);
+    assert.equal(failedInsights, blockedInsights, 'Unexplained failures of the optional Insights beacon');
     console.log('Public guest navigation passed in Chromium.');
   } finally {
     await browser.close();

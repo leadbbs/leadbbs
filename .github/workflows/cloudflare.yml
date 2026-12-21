@@ -106,7 +106,10 @@ jobs:
           const http = await fetch('http://' + domain + '/', {redirect:'manual',signal:AbortSignal.timeout(15000)}).catch(() => null);
           console.log('::notice::HTTP home ' + (http?.status ?? 'unavailable') +
             (http?.headers.get('location') === 'https://leadbbs.net/' ? ' redirects to HTTPS' : ''));
-          if (http) await http.body?.cancel();
+          if (http) {
+            const html = await http.text();
+            console.log('::notice::HTTP serves Worker content ' + (http.headers.get('x-demo-version') === tag && html.includes('非官方网站')));
+          }
           for (const [label, path] of [['Homepage','/'],['Board','/b/b.asp?B=100'], ['Topic',topic], ['Original mini link',miniTopic], ['Stylesheet','/demo.css?v=2']]) {
             const start = performance.now();
             const res = await fetch('https://' + domain + path, {redirect:'manual',signal:AbortSignal.timeout(20000)});
