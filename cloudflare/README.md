@@ -117,7 +117,7 @@ discussion. It omits login accounts, admin pages and test helpers.
 
 The [Actions workflow](../.github/workflows/cloudflare.yml) builds from source
 on a GitHub-hosted runner and uses `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` only in the final deployment step. Scope the token to
+`CLOUDFLARE_API_TOKEN` only in the deployment step. Scope the token to
 Workers Scripts Edit on the staging account. No R2 bucket, D1 database,
 custom domain or DNS change is required. The workflow targets
 `leadbbs-staging-1311941781` on workers.dev. It creates a random bearer
@@ -128,13 +128,32 @@ A request without the credential returns HTTP 404, including for assets.
 On the isolated `ci/leadbbs-worker-m7` branch, an explicit push with a head
 commit subject starting with `[stage] ` triggers the job. Other branches and
 pull requests cannot trigger that push job. Once the workflow is on the
-default branch, use **Actions → Cloudflare staging
-→ Run workflow** on `main`. The smoke test checks anonymous denial, blocked
+default branch, use **Actions → Cloudflare Workers → Run workflow** on
+`main` with the default `staging` target. The smoke test checks anonymous denial, blocked
 admin and helper paths, an authenticated asset and the guest board list,
 board and topic. The live test cannot register users or post. It leaves the
 protected Worker and SQLite object in place for subsequent runs.
 
-### What remains before production
+## Public read-only demo
+
+`leadbbs-demo` is a separate Worker with its own SQLite-backed Durable Object.
+It uses the sanitized guest sample and runs the ASP pages through AxonASP on
+each visit. Navigate from `/` to `/b/b.asp?B=100` to `/a/a.asp?B=100&ID=1`.
+The gateway accepts only the fixed guest routes and the bundled skin. Visitor
+cookies, addresses and arbitrary parameters never enter ASP. The anonymous
+reader session stays inside the object. Login, administration, posting,
+uploads and test helpers are unavailable.
+
+After `npm run build`, run `npm run demo:check` with Playwright Chromium
+installed, or set `LEADBBS_CHROMIUM` to a local Chromium executable. This
+checks the public package in workerd before deployment. To publish that
+package, choose the explicit `demo` target in the workflow on `main` or use
+the `[demo] ` commit subject prefix on the isolated CI branch. The workflow
+runs the same browser test against the deployed Worker without credentials.
+Neither path changes the protected staging Worker. To take the public demo
+offline, disable its workers.dev route in Cloudflare.
+
+## What remains before production
 
 - Verify Cloudflare accepts the full bundle and measure cold starts, CPU,
   total isolate memory, upload sizes, backup sizes and concurrency. The local
