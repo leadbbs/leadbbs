@@ -17,6 +17,15 @@ const dynamic = /^\/(?:inc\/(?:templet\/|css\/|style\d\.css|js\/ad\.js|inchtm\/l
 const resource = /\.(?:js|css|ico|gif|jpe?g|bmp|png|svg|ttf|eot|woff2?|swf|mp3|html?|wasm|xml)$/;
 const avatar = /^\/temp\/uface_(\d+)\.(?:jpe?g|jpe|gif|png)$/;
 
+// BoardStyle.asp sets this one display preference in JavaScript or via a
+// confirmation form. Accept only a single numeric ID with an installed CSS file.
+function stylePreference(value, vfs) {
+  const id = /^border=(\d|[1-9]\d{3,4})$/.exec(value)?.[1];
+  if (!id) return;
+  const css = id.length === 1 ? 'style'+id : 'css/'+id.padStart(5,'0');
+  if (vfs.hasFile('/www/inc/'+css+'.css')) return 'border='+id;
+}
+
 function secure(response, url, owner) {
   const h = response.headers;
   h.delete('X-Forum-Member');
@@ -122,7 +131,8 @@ export class Forum extends ForumBase {
       return redirect('/owner/logout');
     }
     if (owner && path === '/user/register.asp') return redirect('/Boards.asp');
-    const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-Forum=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const browserCookies = request.headers.get('Cookie') || '';
+    const token = browserCookies.match(/(?:^|;\s*)__Host-Forum=([a-f0-9]{64})(?:;|$)/)?.[1];
     const key = token && await digest(token);
     const guest = !owner && key && sql.exec('SELECT * FROM web_sessions WHERE token=? AND expires>?',
       key,Date.now()).toArray()[0];
@@ -145,14 +155,26 @@ export class Forum extends ForumBase {
     }
     const session = owner || guest;
     if (session?.asp) jar.set('ASPSESSIONID',session.asp);
-    if (jar.size) headers.set('Cookie',[...jar].map(([name,v]) => name+'='+v).join('; '));
+    // The browser owns the style across logins and logouts. Discard any old
+    // session copy so clearing the cookie restores the forum default.
+    jar.delete('leadbbsstyle');
+    const forwarded = [...jar].map(([name,v]) => name+'='+v);
+    const style = stylePreference(browserCookies.match(/(?:^|;\s*)__Host-ForumStyle=([^;]*)/)?.[1],this.vfs);
+    if (style) forwarded.push('leadbbsstyle='+style);
+    if (forwarded.length) headers.set('Cookie',forwarded.join('; '));
     if (path === '/') url.pathname = '/Boards.asp';
     const response = await super.serve(new Request(url,{headers,method:request.method,body:request.body}));
     const cookies = response.headers.getSetCookie();
     response.headers.delete('Set-Cookie');
     for (const item of cookies) {
       const pair = /^([\w-]+)=([^;]*)/.exec(item);
-      if (pair) jar.set(pair[1],pair[2]);
+      if (!pair) continue;
+      if (pair[1] === 'leadbbsstyle') {
+        if (post && path === '/user/boardstyle.asp') {
+          const value = stylePreference(pair[2],this.vfs);
+          if (value) response.headers.append('Set-Cookie','__Host-ForumStyle='+value+'; Path=/; Secure; SameSite=Lax; Max-Age=31536000');
+        }
+      } else jar.set(pair[1],pair[2]);
     }
     const asp = jar.get('ASPSESSIONID');
     jar.delete('ASPSESSIONID');

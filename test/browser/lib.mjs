@@ -61,6 +61,14 @@ export async function browser() {
 // A real logged-in browser page (posts the actual login form).
 export async function login(br, user = ADMIN, pass = ADMIN_PASS) {
   const ctx = await br.newContext();
+  // Issue #1. The footer is also used on the login page. Fail once per
+  // context and never contact the retired counter if the tag returns.
+  let reported = false;
+  await ctx.route(/^https?:\/\/(?:[\w-]+\.)*cnzz\.com\//i, route => {
+    if (!reported) rec('page requested the retired CNZZ counter', false, new URL(route.request().frame().url()).pathname);
+    reported = true;
+    return route.fulfill({status: 200, contentType: 'application/javascript', body: ''});
+  });
   // The captcha IMAGE (User/number.asp) regenerates the session code every time it loads,
   // which would invalidate any code we pin. Intercept just that request so the pinned code
   // stays valid; everything else on the page loads normally.

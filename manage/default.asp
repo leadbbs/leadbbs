@@ -595,7 +595,6 @@ Sub Default_NavItem
 		End If%>
 		<div class="item"><a href=<%=NewUrl%>SiteManage/SiteReset.asp?Flag=open target="mainFrame" onclick="nav_sel(this);"><span>重新启动论坛</span></a></div>
 		
-		<div class="item"><a href=<%=NewUrl%>SiteManage/SiteInfo.asp?action=MoreSV target="mainFrame" onclick="nav_sel(this);"><span>论坛扩展服务</span></a></div>
 		<div class="item"><a href=<%=NewUrl%>SiteManage/SiteInfo.asp?action=SiteMap target="mainFrame" onclick="nav_sel(this);"><span>SiteMap生成和更新</span></a></div>
 		
 		<div class="item"><a href=javascript:;><div class=nav_sepline></div></a></div>

@@ -16,13 +16,23 @@ OUT = Path('.site')
 PUBLIC = {'.gif', '.png', '.jpg', '.jpeg', '.bmp', '.ico', '.js', '.css', '.svg',
           '.swf', '.mp3', '.ttf', '.eot', '.woff', '.woff2', '.htm', '.html', '.wasm', '.xml'}
 # Static assets that can also be changed by the native administration panel.
-EDITABLE = ('inc/style', 'inc/css/', 'inc/templet/', 'inc/js/ad.js', 'inc/inchtm/', 'article/inc/cache/')
+EDITABLE = ('inc/style', 'inc/css/', 'inc/templet/', 'inc/js/ad.js', 'inc/inchtm/', 'article/inc/cache/',
+            'images/style/preview/')
 
 
 def application(path, data):
     data = installer_script(path, data)
     data = upload_script(path, data)
     data = maintenance_page(path, data)
+    if path == 'inc/js/common.js':
+        # A legacy Domain cookie may coexist with a host cookie of the same
+        # name and be sent first. Give the Worker its own host-only preference.
+        marker = 'var expiredate = LD.Cookie.Get(DEF_MasterCookies,"expires");'
+        data = replace_once(data.decode(), marker, '''if (name === DEF_MasterCookies+"style") {
+            document.cookie = "__Host-ForumStyle="+value+"; Path=/; Secure; SameSite=Lax; Max-Age=2592000";
+            return;
+        }
+        ''' + marker).encode()
     if path == 'user/inc/usertopic.asp':
         data = replace_once(data.decode(), 'name=pass tabindex=92 type=password maxlength=20',
                             'name=pass tabindex=92 type=password autocomplete="current-password"').encode()

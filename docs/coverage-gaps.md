@@ -1,5 +1,8 @@
 # Coverage gaps — measured, not estimated
 
+This report records the 22-suite run before the CNZZ administration action
+(`MoreSV`) was retired. The verb census derives the current list from source.
+
 Two different questions get two different numbers, and they must not be conflated:
 
 | measurement | tool | result |

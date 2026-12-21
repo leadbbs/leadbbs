@@ -54,6 +54,8 @@ try {
   const before = db.prepare('SELECT count(*) n FROM leadbbs_announce').get().n;
   assert.ok(before>=2);
   db.exec(`UPDATE lead_version SET id=3;
+    DELETE FROM leadbbs_skin WHERE StyleID != 1002;
+    UPDATE leadbbs_skin SET ScreenWidth='Existing style' WHERE StyleID=1002;
     DELETE FROM lead_fs WHERE path='/www/inc/bbssetup.asp';
     DELETE FROM lead_fs_parts WHERE path='/www/inc/bbssetup.asp';
     DELETE FROM leadbbs_setup WHERE RID=1051;`);
@@ -62,12 +64,22 @@ try {
   const migrated = await mf.ready;
   await checkInstalled(browser,migrated,account);
   await mf.dispose();
-  const reopened = new DatabaseSync(join(persist,'do',path),{readOnly:true});
+  const reopened = new DatabaseSync(join(persist,'do',path));
   assert.equal(reopened.prepare('SELECT count(*) n FROM leadbbs_announce').get().n,before);
   assert.equal(reopened.prepare('SELECT id FROM lead_version').get().id,4);
   assert.equal(reopened.prepare('SELECT count(*) n FROM leadbbs_user').get().n,2);
+  assert.deepEqual(reopened.prepare('SELECT StyleID FROM leadbbs_skin ORDER BY StyleID').all().map(r => r.StyleID),
+    [1000,1001,1002,1003]);
+  assert.equal(reopened.prepare('SELECT ScreenWidth FROM leadbbs_skin WHERE StyleID=1002').get().ScreenWidth,'Existing style');
+  reopened.exec('DELETE FROM leadbbs_skin WHERE StyleID=1003');
   reopened.close();
   console.log('Upgrading an activated v3 forum preserved both accounts, the supervisor password and all posts.');
+  mf = start(persist,{UPGRADE_V3:'yes'});
+  const picker = await mf.dispatchFetch('https://example.org/User/BoardStyle.asp?b=0&action=extended');
+  assert.equal(picker.status,200);
+  const html = await picker.text();
+  assert.ok(html.includes('01001.css') && !html.includes('01003.css'));
+  console.log('Demo upgrade added missing themes once and preserved later administrator changes.');
 } finally {
   await browser.close();
   await mf?.dispose();

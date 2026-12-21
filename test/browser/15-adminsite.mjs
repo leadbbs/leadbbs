@@ -4,7 +4,7 @@
 // the value that comes back when the page is reloaded, and — where the setting is supposed to
 // change the public site — the forum page that is supposed to change.
 //
-// Verbs driven end to end: SiteInfo's action=MoreSV / Side / admanage / SiteMap.
+// Verbs driven end to end: SiteInfo's action=Side / admanage / SiteMap.
 import { B, SQLITE, rec, summary, browser, adminPage, db, dbNum, dbOne,
          httpGet, goTo, reveal } from './lib.mjs';
 import { writeFileSync, statSync } from 'fs';
@@ -97,15 +97,15 @@ const SI = `${B}/manage/SiteManage/SiteInfo.asp`;
   }
 }
 
-// ------------------------------------------------ action=MoreSV  (论坛扩展服务)
+// The retired counter used to write a blocking script into Mini's footer.
 {
-  await goTo(p, `${SI}?action=MoreSV`);
-  const txt = await p.locator('body').innerText();
-  rec('action=MoreSV renders the extended-service panel',
-      txt.includes('论坛扩展服务') && txt.includes('状态'),
-      txt.replace(/\s+/g, ' ').slice(0, 60));
-  rec('action=MoreSV offers the activation link',
-      (await p.locator('a[href*="SV=counter"]').count()) > 0);
+  const menu = await httpGet(p, '/manage/default.asp');
+  rec('the admin menu keeps SiteMap and drops the retired counter',
+      menu.status === 200 && /action=SiteMap/i.test(menu.body) && !/action=MoreSV/i.test(menu.body));
+  await goTo(p, `${SI}?action=MoreSV&SV=open`);
+  rec('an old activation bookmark falls back to site information',
+      (await p.locator('body').innerText()).includes('网站用户:') &&
+      await p.locator('a[href*="SV=" i],a[href*="cnzz.com" i]').count() === 0);
 }
 
 // ------------------------------------------------ action=Side  (首页边栏设置)

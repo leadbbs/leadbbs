@@ -48,6 +48,18 @@ export function installed(ctx, vfs, upgrade) {
   if (!current.includes('sqlite:worker') || current.includes('Response.Redirect "install/default.asp"')) {
     throw new Error('Missing installed configuration');
   }
+  // The original demo seed included only style 1002. Restore the other
+  // installer entries once, preserving edits and any subsequent deletions.
+  if (upgrade && !storage.kv.get('demo-skins')) {
+    storage.transactionSync(() => {
+      for (const statement of JSON.parse(schema)) {
+        if (/^INSERT INTO "leadbbs_skin" VALUES\(100[013],/.test(statement)) {
+          sql.exec(statement.replace(/;$/, ' ON CONFLICT(StyleID) DO NOTHING'));
+        }
+      }
+      storage.kv.put('demo-skins',true);
+    });
+  }
   return user.name;
 }
 

@@ -7,6 +7,7 @@ import {readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {testUpload} from './upload-test.mjs';
+import {testThemeSwitch} from './theme-test.mjs';
 
 function localDatabase(persist) {
   const dir = join(persist, 'do');
@@ -87,6 +88,7 @@ export async function testMember(browser, base, persist) {
     await login.locator('input[name=pass]').fill(password);
     await submit(login.locator('input[type=submit]'));
     assert.equal((await member.goto('/Boards.asp')).status(), 200);
+    await testThemeSwitch(member);
     const text = await member.locator('.head_top').textContent();
     assert.ok(text.includes(name) && text.includes('退出'), 'Member login failed');
     assert.equal(await member.locator('a.head_manage').count(),0);

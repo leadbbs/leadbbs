@@ -10,7 +10,7 @@
 #
 # THE VERB LIST (denominator) is extracted from the source: every distinct value the
 # application itself emits in a URL as `?action=V` / `&action=V`. That is a mechanical,
-# reproducible rule and it yields 54 verbs.
+# reproducible rule. The total changes as routes are added or retired.
 #
 # THE DRIVEN SET (numerator) is measured at the BROWSER, not by grepping the suites:
 # lib.mjs hooks every Playwright context and appends the `action=` of every request it
