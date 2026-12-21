@@ -134,7 +134,7 @@ class center_setchannelClass_Class
 	private sub private_getinfo
 	
 		dim rs,sql
-		sql  = "select top 1 t1.saveData,t2.classname from leadbbs_setup as t1 left join article_newsclass as T2 on t1.classNum=t2.id where t1.rid=1052 and t1.classNum=" & form_fileid
+		sql  = sql_select("select t1.saveData,t2.classname from leadbbs_setup as t1 left join article_newsclass as T2 on t1.classNum=t2.id where t1.rid=1052 and t1.classNum=" & form_fileid,1)
 		set rs = ldexecute(sql,0)
 		if not rs.eof then
 			form_content = rs(0)
@@ -143,7 +143,7 @@ class center_setchannelClass_Class
 		rs.close
 		set rs = nothing
 		if form_classname = "" then
-			sql = "select top 1 classname from article_newsclass where id=" & form_fileid
+			sql = sql_select("select classname from article_newsclass where id=" & form_fileid,1)
 			set rs = ldexecute(sql,0)
 			if not rs.eof then
 				form_classname = rs(0)

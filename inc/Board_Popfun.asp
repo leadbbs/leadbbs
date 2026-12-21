@@ -246,6 +246,11 @@ Function GBL_CheckLimitContent(Pass,lmt,otherlmt,HiddenFlag)
 End Function
 
 dim sqlstring
+Function IsSQLite()
+	' Keep the LIMIT-based MySQL branch for both providers.
+	IsSQLite = (LCase(Left(DEF_AccessDatabase,7)) = "sqlite:")
+End Function
+
 Function LDExeCute(sql,flag)
 
 	'flag 0 读,并且返回 1 写,不返回 2 读,不返回 3 写,返回
@@ -256,7 +261,10 @@ Function LDExeCute(sql,flag)
 	if OPEN_DEBUG = 1 and DEBUG_User = GBL_CHK_User and DEBUG_User <> "" Then sqlstring = sqlstring & "<li><span class=bluefont>" & FormatNumber(cCur(Timer - DEF_PageExeTime1),4,True) & "</span> " & htmlencode(sql) & "</li>" & VbCrLf
 	'Response.Write "<br>sql:" & sql & "<br>Page created in " & FormatNumber(cCur(Timer - DEF_PageExeTime1),4,True) & " seconds width " & GBL_DBNum & " queries."
 
-	If DEF_UsedDataBase = 2 Then
+	If IsSQLite() Then
+		' Native AxonASP pins one physical SQLite connection for each ADO connection.
+		If LCase(Trim(sql)) = "select @@identity as id" Then sql = "select last_insert_rowid() as id"
+	ElseIf DEF_UsedDataBase = 2 Then
 		sql = replace(sql,"\","\\")
 	end if
 	If flag = 0 or flag = 3 Then
@@ -908,6 +916,10 @@ End Sub
 
 function get_index(i)
 
+	If IsSQLite() Then
+		get_index = ""
+		Exit Function
+	End If
 	select case DEF_UsedDataBase
 	case 0: get_index = " with (index(" & i & ")) "
 	case 1: get_index = ""

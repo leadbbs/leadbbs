@@ -33,7 +33,7 @@ const ub = await dbNum(p, 'SELECT count(*) FROM leadbbs_upload');
 await p.goto(`${B}/a/a2.asp?B=100`, { waitUntil:'domcontentloaded' });
 await p.fill('input[name="Form_Title"]', 'Attach ' + mark).catch(()=>{});
 await setEditorContent(p, 'post with an attachment ' + mark);
-await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
+if (await p.locator('input[name="ForumNumber"]').count()) await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
 const fileInputs = await p.locator('input[type="file"]').count();
 if (fileInputs > 0) await p.setInputFiles('input[type="file"]', '/tmp/ui_att.gif').catch(e=>console.log('  attach err', e.message));
 await Promise.all([

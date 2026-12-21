@@ -72,7 +72,11 @@ Function LoginAccuessFul
 					RowCount = Rs(0)
 					Rs.Close
 				case 2:
-					Set Rs = LDExeCute("select ROW_COUNT()",0)
+					If IsSQLite() Then
+						Set Rs = LDExeCute("select changes()",0)
+					Else
+						Set Rs = LDExeCute("select ROW_COUNT()",0)
+					End If
 					RowCount = Rs(0)
 					Rs.Close
 				case Else

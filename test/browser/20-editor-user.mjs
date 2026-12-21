@@ -157,18 +157,26 @@ const stamp = Date.now().toString().slice(-6);
     rec('searching for a real member finds them', res.includes(ADMIN), res.slice(0, 60));
   }
 
-  // the mobile UI's own action=r (分类列表 in the right-hand column)
-  // An empty body here is a navigation race, not a verdict: goTo's fallback can hand back a
-  // document that has not parsed yet, and this check then failed on a CI runner with a detail
-  // that was literally empty. Re-read once, and report the length either way.
-  let m = '';
-  for (let attempt = 0; attempt < 2 && m.length <= 60; attempt++) {
-    await goTo(p, `${B}/mini/Default.asp?action=r`);
-    await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 15000 }).catch(()=>{});
-    m = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+  // A visitor opens Mini's registration form without an admin session.
+  // jQuery Mobile can keep the page hidden after document.readyState is complete.
+  const visitor = await br.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const mobile = await visitor.newPage();
+    const response = await goTo(mobile, `${B}/mini/Default.asp?action=r`);
+    const register = mobile.locator('form#LeadBBSFm');
+    const user = register.locator('input[name="Form_username"]');
+    const password = register.locator('input[name="Form_password1"][type="password"]');
+    await user.waitFor({ state: 'visible', timeout: 15000 });
+    await password.waitFor({ state: 'visible', timeout: 15000 });
+    const text = (await mobile.locator('body').innerText()).replace(/\s+/g, ' ');
+    rec('mini action=r shows the mobile registration form to a visitor',
+        response?.status() === 200 && text.includes('注册新用户') && !/error/i.test(text) &&
+        await user.isEditable() && await password.isEditable() &&
+        await register.locator('input[type="submit"][value="立即注册"]').count() === 1,
+        `HTTP ${response?.status()}, ${text.slice(0, 60)}`);
+  } finally {
+    await visitor.close();
   }
-  rec('mini action=r renders the mobile listing', m.length > 60 && !/error/i.test(m),
-      m.length ? m.slice(0, 60) : '(empty body after 2 attempts)');
 }
 
 // ------------------------------------------------ action=extended — the extended skin list
@@ -354,7 +362,7 @@ const stamp = Date.now().toString().slice(-6);
   await goTo(p, `${B}/a/a2.asp?B=100`);
   await p.locator('input[name="Form_Title"]').first().fill(`DelAtt ${stamp}`).catch(()=>{});
   await setEditorContent(p, `attachment to delete ${stamp}`);
-  await p.locator('input[name="ForumNumber"]').first().fill('1234').catch(()=>{});
+  if (await p.locator('input[name="ForumNumber"]').count()) await p.fill('input[name="ForumNumber"]', '1234').catch(()=>{});
   const fi = await p.locator('input[type="file"]').count();
   if (fi > 0) await p.setInputFiles('input[type="file"]', '/tmp/del_att.gif').catch(()=>{});
   await Promise.all([

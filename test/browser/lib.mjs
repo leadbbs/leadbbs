@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { appendFileSync } from 'fs';
 
 export const B = process.env.LEADBBS_URL || 'http://localhost:9596';
+export const SQLITE = process.env.LEADBBS_TEST_SQLITE === '1';
 // Credentials come from the environment so that no real deployment's password is published
 // here. The defaults are the values a fresh LeadBBS install ships with -- change them on any
 // server that is reachable by anyone else, and set these three variables before running.
@@ -47,7 +48,10 @@ function hookVerbs(ctx) {
   });
 }
 export async function browser() {
-  const br = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const br = await chromium.launch({
+    executablePath: process.env.LEADBBS_CHROMIUM || undefined,
+    headless: true, args: ['--no-sandbox'],
+  });
   if (VERBLOG) {
     const orig = br.newContext.bind(br);
     br.newContext = async (...a) => { const c = await orig(...a); hookVerbs(c); return c; };
@@ -237,15 +241,21 @@ export async function httpPost(page, url, body, timeoutMs = 15000) {
 }
 // read-only DB peek (used only to CONFIRM what the UI reported, never as the sole assertion)
 export async function db(page, sql) {
-  return (await page.evaluate(async ([s, t]) => {
-    const c = new AbortController(); const id = setTimeout(() => c.abort(), t);
-    try {
-      return await (await fetch('/test/browser/helpers/q.asp?sql=' + encodeURIComponent(s), { signal: c.signal })).text();
-    } finally { clearTimeout(id); }
-    // Strip only line endings, NOT all whitespace: a row whose columns are all empty is
-    // "\t\t", and .trim() ate it — so "did this action blank the column?" silently became
-    // "the query returned nothing", which reads as a broken feature.
-  }, [sql, 20000])).replace(/^[\r\n]+|[\r\n]+$/g, '');
+  // Use the same browser context and cookies even if the last AJAX action
+  // navigates the tab while the read-only assertion is in flight.
+  const r = await page.request.get(B + '/test/browser/helpers/q.asp', {
+    params: { sql }, timeout: 20000,
+  });
+  if (!r.ok()) throw new Error('Test SQL helper returned HTTP ' + r.status());
+  const response = await r.text();
+  // A SQL error is never a legitimate zero count, even when ASP returns HTTP 200.
+  if (/^\s*(?:ERR:|FORBIDDEN|READ-ONLY ONLY|<)/.test(response)) {
+    throw new Error('Unexpected SQL helper response: ' + response.slice(0, 240));
+  }
+  // Strip only line endings, NOT all whitespace: a row whose columns are all empty is
+  // "\t\t", and .trim() ate it — so "did this action blank the column?" silently became
+  // "the query returned nothing", which reads as a broken feature.
+  return response.replace(/^[\r\n]+|[\r\n]+$/g, '');
 }
 // all data rows (drops the header line), each split into columns
 export async function dbRows(page, sql) {

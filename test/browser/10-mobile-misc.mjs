@@ -9,8 +9,15 @@ const stamp = Date.now().toString().slice(-6);
 // -------------------------------------------------------------- mini/mobile UI
 {
   await p.goto(`${B}/mini/Default.asp`, { waitUntil: 'domcontentloaded' });
-  const home = (await p.locator('body').innerText()).length > 40;
-  rec('mini home renders', home);
+  // A synchronous external tracker in the stock footer stalled all Mini pages
+  // before DOMContentLoaded whenever its host was slow (issue #1).
+  const external = await p.locator('#bottom_ad script[src]').evaluateAll(scripts =>
+    scripts.map(s => new URL(s.src)).filter(u => u.origin !== location.origin).map(u => u.host));
+  const home = p.locator('.board-list a').first();
+  await home.waitFor({ state: 'visible' });
+  rec('mini home shows its boards without a third-party footer script',
+      external.length === 0 && (await p.locator('body').innerText()).length > 40,
+      external.join(', '));
 
   await p.goto(`${B}/mini/Default.asp?Action=b&b=100`, { waitUntil: 'domcontentloaded' });
   const list = await p.locator('a[href*="ction=a"][href*="id="]').count();

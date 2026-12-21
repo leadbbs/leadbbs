@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "leadbbs-demo",
+  "main": "site.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "version_metadata": {
+    "binding": "VERSION"
+  },
+  "assets": {
+    "directory": ".site/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FORUM",
+        "class_name": "Forum"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Forum"
+      ]
+    }
+  ],
+  "vars": {
+    "STAGING_PROJECT": "leadbbs/leadbbs-public-1311941781",
+    "FORUM_HOST": "leadbbs.net",
+    "UPGRADE_V3": "yes"
+  },
+  "observability": {
+    "enabled": false
+  }
+}

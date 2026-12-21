@@ -136,19 +136,36 @@ End Function
 Sub DisplayMySQLDatabaseSize
 
 		Dim Rs,Count,SQL,DBName
-		SQL = "Select database()"
-		Set Rs = LDExeCute(SQL,0)
-		If Rs.Eof Then
-			DBName = ""
+		If LCase(DEF_AccessDatabase) = "sqlite:worker" Then
+			' Durable Objects do not expose SQLite's dbstat module.
+			Set Rs = LDExeCute("SELECT name FROM sqlite_schema WHERE type='table' AND " & SQLiteForumTables,0)
+			Dim totals,tableName
+			Do While Not Rs.Eof
+				tableName = Rs(0) & ""
+				Set totals = LDExeCute("SELECT count(*) FROM `" & Replace(tableName,"`","``") & "`",0)
+				Response.Write "<div class=frameline>" & htmlencode(tableName) & "：" & totals(0) & " 行，占用空间未知</div>"
+				totals.Close
+				Rs.MoveNext
+			Loop
+			Rs.Close
+			Exit Sub
+		ElseIf IsSQLite() Then
+			Set Rs = LDExeCute("SELECT name,sum(pgsize) FROM dbstat WHERE name IN (SELECT name FROM sqlite_schema WHERE type='table' AND " & SQLiteForumTables & ") GROUP BY name",0)
 		Else
-			DBName = Rs(0)
-		End If
-		Rs.Close
-		Set Rs = Nothing
+			SQL = "Select database()"
+			Set Rs = LDExeCute(SQL,0)
+			If Rs.Eof Then
+				DBName = ""
+			Else
+				DBName = Rs(0)
+			End If
+			Rs.Close
+			Set Rs = Nothing
 
-		SQL = "use information_schema "
-		call LDExeCute(SQL,1)
-		Set Rs = LDExeCute("SELECT TABLE_NAME,DATA_LENGTH FROM  TABLES  WHERE table_schema='" & replace(DBName,"'","''") & "'",0)
+			SQL = "use information_schema "
+			call LDExeCute(SQL,1)
+			Set Rs = LDExeCute("SELECT TABLE_NAME,DATA_LENGTH FROM  TABLES  WHERE table_schema='" & replace(DBName,"'","''") & "'",0)
+		End If
 		%>
 		<div class="frameline">数据库各表占用空间如下：</div>
 		<%

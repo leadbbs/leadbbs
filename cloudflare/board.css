@@ -1,0 +1,15 @@
+/* Keep each heading aligned with the matching cell on narrow boards. */
+@media (max-width: 970px) {
+  .area {width: 96%; max-width: 100%}
+  .content_side_right {display: none}
+  .content_main_right, .content_main_2_right, .content_main_body {float: none; width: 100%; margin: 0; padding: 0}
+  #table_options {width: 100%; table-layout: fixed}
+  #table_options td.author {width: 85px}
+  #table_options .b_list_topicname .topicdiv {white-space: normal; overflow-wrap: anywhere; height: auto; max-width: 100%}
+  #table_options .b_list_topicname a.topictitle {overflow-wrap: anywhere}
+}
+@media (max-width: 600px) {
+  #table_options .hits {display: none}
+  #table_options .b_list_topicname .page {display: none}
+  #table_options td.author {width: 76px}
+}

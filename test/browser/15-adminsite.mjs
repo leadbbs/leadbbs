@@ -5,7 +5,7 @@
 // change the public site — the forum page that is supposed to change.
 //
 // Verbs driven end to end: SiteInfo's action=MoreSV / Side / admanage / SiteMap.
-import { B, rec, summary, browser, adminPage, db, dbNum, dbOne,
+import { B, SQLITE, rec, summary, browser, adminPage, db, dbNum, dbOne,
          httpGet, goTo, reveal } from './lib.mjs';
 import { writeFileSync, statSync } from 'fs';
 
@@ -267,10 +267,12 @@ const SI = `${B}/manage/SiteManage/SiteInfo.asp`;
   await goTo(p, `${B}/manage/SiteManage/Space.asp`);
   const txt = await p.locator('body').innerText();
   const listed = (txt.match(/占用空间/g) || []).length;
-  const tables = await dbNum(p,
-    "SELECT count(*) FROM information_schema.tables WHERE table_schema='leadbbs'");
+  const tables = await dbNum(p, SQLITE
+    ? "SELECT count(*) FROM sqlite_schema WHERE type='table' " +
+      "AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' AND name NOT GLOB 'lead_*'"
+    : "SELECT count(*) FROM information_schema.tables WHERE table_schema='leadbbs'");
   rec('Space lists every table in the database', listed >= tables && txt.includes('leadbbs_announce'),
-      `page listed ${listed}, information_schema says ${tables}`);
+      `page listed ${listed}, database metadata says ${tables}`);
 }
 
 // ------------------------------------------------ 关闭/开启论坛 (SiteOpenClose)

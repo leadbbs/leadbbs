@@ -136,6 +136,8 @@ jobs:
           echo "symlinks preserved in the zip: $(find /tmp/verify -type l | wc -l)"
           test "$(find /tmp/verify -type l | wc -l)" -gt 1000
           test ! -e /tmp/verify/test && test ! -e /tmp/verify/docs
+          test ! -e /tmp/verify/cloudflare
+          test -f /tmp/verify/install/default.asp && test -f /tmp/verify/install/database/mysql.sql
           # The §32 watchdog is an operational necessity, not documentation -- a deployment that
           # unzips the release and never clones the repo still has to get it.
           test -f /tmp/verify/leadbbs-healthcheck.sh

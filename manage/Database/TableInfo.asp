@@ -51,28 +51,46 @@ Function DisplayTableColInfo_MySQL(Name)
 
 	Dim Rs,SQL,GetData,N
 	Response.Write "<div class=frametitle>数据库表" & htmlencode(Name) & "结构</div>"
-	SQL = "select TABLE_NAME,TABLE_ROWS,DATA_LENGTH,INDEX_LENGTH,DATA_FREE,ENGINE" &_
-	      " from information_schema.tables where TABLE_SCHEMA=database() and TABLE_NAME='" &_
-	      Replace(LCase(Name),"'","''") & "'"
-	Set Rs = LDExeCute(SQL,0)
-	If Rs.Eof Then
+	If IsSQLite() Then
+		' Resolve the identifier through the catalog before counting its rows.
+		SQL = "SELECT name FROM sqlite_schema WHERE type='table' AND " & SQLiteForumTables & " AND name='" & Replace(LCase(Name),"'","''") & "'"
+		Set Rs = LDExeCute(SQL,0)
+		If Rs.Eof Then
+			Rs.Close
+			Response.Write "<div class=alert>此表不存在!</div>"
+			Exit Function
+		End If
+		Dim tableName : tableName = Rs(0) & ""
+		Rs.Close
+		Set Rs = LDExeCute("SELECT count(*) FROM `" & Replace(tableName,"`","``") & "`",0)
+		Response.Write "<div class=frameline>表名：" & htmlencode(tableName) & "<br>"
+		Response.Write "现有的行数：" & Rs(0) & "<br>存储引擎：SQLite</div>"
+		Rs.Close
+		SQL = "SELECT name,type FROM pragma_table_info('" & Replace(tableName,"'","''") & "') ORDER BY cid"
+	Else
+		SQL = "select TABLE_NAME,TABLE_ROWS,DATA_LENGTH,INDEX_LENGTH,DATA_FREE,ENGINE" &_
+		      " from information_schema.tables where TABLE_SCHEMA=database() and TABLE_NAME='" &_
+		      Replace(LCase(Name),"'","''") & "'"
+		Set Rs = LDExeCute(SQL,0)
+		If Rs.Eof Then
+			Rs.Close
+			Set Rs = Nothing
+			Response.Write "<div class=alert>此表不存在!</div>"
+			Exit Function
+		End If
+		Response.Write "<div class=frameline>表名：" & htmlencode(Rs(0) & "") & "<br>"
+		Response.Write "现有的行数：" & Rs(1) & "<br>"
+		Response.Write "表中的数据所使用的空间量：" & Rs(2) & " 字节<br>"
+		Response.Write "表中的索引所使用的空间量：" & Rs(3) & " 字节<br>"
+		Response.Write "表中未用的空间量：" & Rs(4) & " 字节<br>"
+		Response.Write "存储引擎：" & htmlencode(Rs(5) & "") & "</div>"
 		Rs.Close
 		Set Rs = Nothing
-		Response.Write "<div class=alert>此表不存在!</div>"
-		Exit Function
-	End If
-	Response.Write "<div class=frameline>表名：" & htmlencode(Rs(0) & "") & "<br>"
-	Response.Write "现有的行数：" & Rs(1) & "<br>"
-	Response.Write "表中的数据所使用的空间量：" & Rs(2) & " 字节<br>"
-	Response.Write "表中的索引所使用的空间量：" & Rs(3) & " 字节<br>"
-	Response.Write "表中未用的空间量：" & Rs(4) & " 字节<br>"
-	Response.Write "存储引擎：" & htmlencode(Rs(5) & "") & "</div>"
-	Rs.Close
-	Set Rs = Nothing
 
-	SQL = "select COLUMN_NAME,COLUMN_TYPE,IFNULL(CHARACTER_MAXIMUM_LENGTH,0)" &_
-	      " from information_schema.columns where TABLE_SCHEMA=database() and TABLE_NAME='" &_
-	      Replace(LCase(Name),"'","''") & "' order by ORDINAL_POSITION"
+		SQL = "select COLUMN_NAME,COLUMN_TYPE,IFNULL(CHARACTER_MAXIMUM_LENGTH,0)" &_
+		      " from information_schema.columns where TABLE_SCHEMA=database() and TABLE_NAME='" &_
+		      Replace(LCase(Name),"'","''") & "' order by ORDINAL_POSITION"
+	End If
 	Set Rs = LDExeCute(SQL,0)
 	If Not Rs.Eof Then GetData = Rs.GetRows(-1)
 	Rs.Close

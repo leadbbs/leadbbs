@@ -1,0 +1,88 @@
+name: Cloudflare Workers
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [staging, demo]
+        default: staging
+        required: true
+        description: Private staging or existing leadbbs.net forum
+  pull_request:
+    paths:
+      - 'cloudflare/**'
+      - 'install/**'
+      - '.github/workflows/cloudflare.yml'
+  # GitHub only registers manual workflows from the default branch. Allow an
+  # explicit staging request on the isolated M7 branch before it is merged.
+  push:
+    branches: [ci/leadbbs-worker-m7]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leadbbs-cloudflare-${{ github.event.pull_request.number || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.repository_id == '1311941781' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && (startsWith(github.event.head_commit.message, '[stage] ') || startsWith(github.event.head_commit.message, '[demo] ')))))
+    name: Verify Worker and install from scratch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      PUBLIC_DEMO: ${{ inputs.target == 'demo' || startsWith(github.event.head_commit.message, '[demo] ') }}
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
+      DEMO_TAG: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-fund --no-audit
+      - name: Build AxonASP from the pinned source
+        run: npm run build
+      - name: Check ASP, sessions and SQLite-only uploads
+        run: npm run check
+      - name: Test the sanitized Wrangler bundle in workerd
+        run: npm run stage:check
+      - name: Verify the public package in a clean Chromium session
+        run: |
+          python3 site.py
+          echo "LEADBBS_CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          LEADBBS_CHROMIUM=$(command -v google-chrome) npm run site:check
+      - name: Deploy the requested Worker
+        if: github.event_name != 'pull_request'
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ "$PUBLIC_DEMO" == true ]]; then
+            node stage-deploy.mjs --demo
+          else
+            node stage-deploy.mjs
+          fi
+      - name: Browse the deployed public forum without credentials
+        if: github.event_name != 'pull_request' && env.PUBLIC_DEMO == 'true'
+        run: |
+          node measure.mjs https://leadbbs.net
+          node site-live.mjs
+          echo "::notice::Live public forum navigation passed in Chromium."

@@ -67,7 +67,7 @@ Manage_Sitebottom("none")
 
 Sub ClearOnlineUser
 
-	If DEF_UsedDataBase = 1 Then
+	If DEF_UsedDataBase = 1 Or IsSQLite() Then
 		CALL LDExeCute("delete from LeadBBS_onlineUser",1)
 	Else
 		CALL LDExeCute("TRUNCATE TABLE LeadBBS_onlineUser",1)
