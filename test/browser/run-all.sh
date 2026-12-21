@@ -57,17 +57,38 @@ restart_server() {
   exit 1
 }
 
-pass=0; fail=0; failed=()
+pass=0; fail=0; failed=(); checks=0
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
 for s in [0-9][0-9]-*.mjs; do
   restart_server
   echo "=============== $s"
-  "$BUN" "$s" > /tmp/leadbbs-suite.$$ 2>&1
+  "$BUN" "$s" > "$log" 2>&1
   rc=$?
-  grep -E '^(PASS|FAIL|===|FAILED| )' /tmp/leadbbs-suite.$$
-  if [ $rc -eq 0 ]; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$s"); fi
+  grep -E '^(PASS|FAIL|===| )' "$log"
+  # Suites 23–25 report failed assertions in their summary even on exit 0.
+  summary=$(grep '^=== ' "$log" | tail -1)
+  if [[ $summary =~ :\ ([0-9]+)/([0-9]+)\ passed\ ===$ ]] &&
+     (( rc == 0 && BASH_REMATCH[1] == BASH_REMATCH[2] && BASH_REMATCH[2] > 0 )); then
+    pass=$((pass+1))
+    checks=$((checks+BASH_REMATCH[1]))
+    continue
+  fi
+  fail=$((fail+1))
+  failed+=("$s")
+  # Surface the first failed assertion or exception in the pull request.
+  reason=$(grep -m1 -E '^(FAIL |([A-Za-z]+[Ee]rror|error):|[a-zA-Z]+\.[a-zA-Z]+: )' "$log" | cut -c1-300)
+  reason=${reason:-"Exit $rc with no passing summary"}
+  if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    echo "::error file=test/browser/$s::${reason//%/%25}"
+  else
+    echo "$s: $reason"
+  fi
 done
-rm -f /tmp/leadbbs-suite.$$
 echo "==============================================="
 echo "suites passed: $pass, failed: $fail"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  echo "::notice::$checks checks in $pass passing suites, $fail failed suites"
+fi
 [ $fail -gt 0 ] && echo "failing: ${failed[*]}"
 exit $((fail > 0))
