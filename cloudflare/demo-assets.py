@@ -54,7 +54,7 @@ for asset in assets:
     shutil.copyfile(src, dest)
 # The original stylesheet names an absent WOFF file before its bundled TTF.
 skin = out / css
-skin.write_text(skin.read_text().replace("url('../../images/style/extend/01002/2.woff') format('woff'),", ""))
+skin.write_text(skin.read_text().replace("edit_icon.gif?1", "edit_icon.gif").replace("url('../../images/style/extend/01002/2.woff') format('woff'),", ""))
 
 # The native editor normally saves every draft in persistent browser storage.
 # A private publishing session should never leave drafts on a shared browser.

@@ -138,33 +138,57 @@ admin and helper paths, an authenticated asset and the guest board list,
 board and topic. The live test cannot register users or post. It leaves the
 protected Worker and SQLite object in place for subsequent runs.
 
-## Public read-only demo
+## Single-owner forum on leadbbs.net
 
-`leadbbs-demo` is a separate Worker with its own SQLite-backed Durable Object.
-Its single topic is [非官方网站](https://leadbbs.net/mini/Default.asp?Action=a&b=100&id=2260955)
-by wool, posted 2026-07-30 23:51:53. The public seed in `demo-topic.js`
-upgrades the known v1 sample in the same SQLite transaction on both new
-and existing objects. The v2 marker prevents a repeat import. Only the public
-byline, time, content and two links are preserved. No account was imported.
-The private staging fixture keeps its placeholder.
+The `leadbbs-demo` Worker serves the public site with a separate SQLite
+Durable Object. Visitors can read boards and topics. Registration is closed.
+Only `wool` can publish, reply, edit and open the native management panel
+for boards and categories. Uploads, SQL tools, account creation, installers
+and test helpers remain unavailable on the public site. HTTP requests for
+pages redirect to HTTPS. Authentication is available on the custom domain
+and on the disposable local test site.
 
-Navigate from `/` to `/b/b.asp?B=100` to `/a/a.asp?B=100&ID=2260955`.
-The original `/mini/Default.asp?Action=a&b=100&id=2260955` link and the
-former demo topic URL also serve this page. The mini index and board
-use the same responsive ASP views. The gateway accepts only the fixed
-guest routes and the bundled skin. Visitor
-cookies, addresses and arbitrary parameters never enter ASP. The anonymous
-reader session stays inside the object. Login, administration, posting,
-uploads and test helpers are unavailable.
+### First sign-in
 
-After `npm run build`, run `npm run demo:check` with Playwright Chromium
-installed, or set `LEADBBS_CHROMIUM` to a local Chromium executable. This
-checks the public package in workerd before deployment. To publish that
-package, choose the explicit `demo` target in the workflow on `main` or use
-the `[demo] ` commit subject prefix on the isolated CI branch. The workflow
-runs the same browser test against the deployed Worker without credentials.
-Neither path changes the protected staging Worker. To take the public demo
-offline, disable its workers.dev route in Cloudflare.
+1. Open [the activation page](https://leadbbs.net/owner/setup) on leadbbs.net.
+   Enter the private one-time code and choose a password of 14–128 characters.
+   Keep the code out of chat, issues, URLs and Git. Discard it after activation.
+2. Use [the login page](https://leadbbs.net/owner/login) for subsequent visits.
+   The top navigation includes **发新帖** to start a topic, **回复** to reply,
+   **编辑** to edit and **管理中心** for the administration panel.
+3. Click **wool** to change the password or **退出** to sign out. Each new
+   login or password change invalidates the previous session. Sessions have an
+   eight-hour lifetime. The cookie is Secure, HttpOnly and SameSite=Strict.
+
+The v2 seed preserves [非官方网站](https://leadbbs.net/mini/Default.asp?Action=a&b=100&id=2260955),
+originally posted by wool on 2026-07-30 at 23:51:53. The v3 migration verifies
+the existing post and empty user table, creates user 1, and links the post
+in one transaction. The public ASP configuration makes wool the supervisor.
+The Worker verifies the password in SQLite with salted PBKDF2 and uses
+independent random legacy credentials inside the object. ASP never sees
+the owner's chosen password or browser session. Guests and the owner have
+separate server-side ASP sessions. No provisioning occurs on the private
+staging site.
+
+For a new empty deployment, provision `OWNER_SETUP_HASH` with the hex SHA-256
+digest of a fresh 32-byte random value encoded as unpadded base64url.
+The input to SHA-256 is the text the owner types, without a trailing newline.
+Only a digest belongs in the deployment configuration. The object stores it
+on first initialization. Provisioning again cannot overwrite a password or
+re-enable a consumed code. There is no public account recovery endpoint.
+
+### Testing and deployment
+
+Run `npm run demo:check` after `npm run build`. Use Playwright Chromium or set
+`LEADBBS_CHROMIUM` to a local executable. A fresh local SQLite object tests
+activation, password changes, session revocation, admin access and real
+publishing. The write tests run only on loopback with a random local code.
+
+Publish with the explicit `demo` target or the `[demo] ` prefix on the
+isolated CI branch. The public checks run without owner credentials and
+leave the activation form untouched. The custom domain and workers.dev
+address are independent routes to the same public Worker. Disabling only
+workers.dev leaves the custom domain active.
 
 ## Guest performance and timing
 

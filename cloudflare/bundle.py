@@ -20,9 +20,9 @@ ASSETS = BUILD / 'assets'
 PUBLIC = {'.gif', '.png', '.jpg', '.jpeg', '.bmp', '.ico', '.js', '.css', '.svg',
           '.swf', '.mp3', '.ttf', '.eot', '.htm', '.html', '.wasm', '.xml'}
 OWNER_PAGES = (
-    'a/a2.asp', 'a/editannounce.asp', 'a/processor.asp', 'a/emot.asp', 'user/number.asp',
+    'a/a2.asp', 'a/editannounce.asp', 'a/emot.asp', 'user/number.asp',
     'a/edit/icon.asp', 'a/edit/img.asp', 'a/edit/media.asp', 'a/edit/symbol.asp', 'a/edit/table.asp',
-    'manage/default.asp', 'manage/sitemanage/siteinfo.asp',
+    'manage/default.asp',
     'manage/forumboard/forumboardmanage.asp', 'manage/forumboard/forumboardjoin.asp',
     'manage/forumboard/forumboardmodify.asp', 'manage/forumboard/forumboardassort.asp',
     'manage/forumcategory/forumcategorymanage.asp',
@@ -149,6 +149,11 @@ def bundle():
                 data = configure(data, settings)
         else:
             data = f.read_bytes()
+        if PUBLIC_SITE and key == 'manage/default.asp':
+            from owner_asp import owner_dashboard
+            data = owner_dashboard(data)
+        if PUBLIC_SITE and key == 'inc/inchtm/bottom_ad.asp':
+            data = b''
         if PUBLIC_SITE and key == 'inc/user_setup.asp':
             data = configure(data, {'LMT_EnableRegNewUsers': 0})
         if PUBLIC_SITE and key == 'inc/board_popfun.asp':

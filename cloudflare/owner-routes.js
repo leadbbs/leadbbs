@@ -70,12 +70,7 @@ export function nativeResponse(result, url) {
     }});
   if (url.pathname.toLowerCase() === '/manage/default.asp') {
     // Hide controls for modules which aren't packaged on this site.
-    rewriter.on('img', {element(el) {
-      const src = el.getAttribute('src') || '';
-      if (/images\/(?:temp\/|style\/(?!extend\/01002\/))/i.test(src)) el.remove();
-    }}).on('a', {element(el) {
-      if (/sitemanage\/siteinfo\.asp/i.test(el.getAttribute('href') || '')) el.remove();
-    }}).on('.top_control a', {element(el) {
+    rewriter.on('.top_control a', {element(el) {
       if (!/^nav_assort_[123]$/.test(el.getAttribute('id'))) el.remove();
     }}).on('.frame_leftcontent a, .top_userinfo a', {element(el) {
       const path = new URL(el.getAttribute('href') || '', url);

@@ -23,16 +23,21 @@ for (const [name, path] of routes) {
   const times = [], durations = [];
   let footer, first;
   try {
-    for (let i = 0; i < 4; i++) {
+    let stale = 0;
+    while (times.length < 4) {
       const start = performance.now();
       const response = await fetch(new URL(path, demo), {signal:AbortSignal.timeout(20000)});
       const body = await response.text();
       if (!response.ok) throw new Error('HTTP ' + response.status);
       if (tag && name !== 'Reference' && response.headers.get('X-Demo-Version') !== tag) {
-        throw new Error('Unexpected demo version during measurement');
+        // A rollout can advance on the asset request before the HTML path.
+        // Measure only responses tagged with this deployment.
+        if (++stale > 6) throw new Error('Unexpected demo version during measurement');
+        await sleep(2500);
+        continue;
       }
       times.push(Math.round(performance.now() - start));
-      if (!i) first = response.headers.get('X-ASP-Program');
+      if (times.length === 1) first = response.headers.get('X-ASP-Program');
       footer = body.match(/Page created in [\d.,]+ seconds (?:with|width) \d+ quer(?:y|ies)\./i)?.[0];
       const ms = response.headers.get('Server-Timing')?.match(/forum;dur=([\d.]+)/)?.[1];
       if (ms) durations.push(ms);
