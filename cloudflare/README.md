@@ -89,6 +89,10 @@ The original MariaDB CI runner remains in `test/browser/run-all.sh`.
 
 ## How the port works
 
+The build skips the interactive installer. It generates `inc/BBSSetup.asp`
+from the CI configuration and seeds SQLite on the first request to a new
+object. Rebuilding preserves existing objects and their data.
+
 | Component | Responsibility |
 | --- | --- |
 | `worker.js`, `local.mjs` | Route public assets and serialize dynamic requests through one named Durable Object per site. Keep ASP sources separate from public files. |
@@ -152,6 +156,47 @@ the `[demo] ` commit subject prefix on the isolated CI branch. The workflow
 runs the same browser test against the deployed Worker without credentials.
 Neither path changes the protected staging Worker. To take the public demo
 offline, disable its workers.dev route in Cloudflare.
+
+## Guest performance and timing
+
+Both guest packages compile the forum index, board and topic during the
+build. `precompile.mjs` runs the same Wasm binary that will serve requests.
+The object imports each program from the private bundle on first use and
+sets `X-ASP-Program: precompiled` on that response. Subsequent requests reuse
+AxonASP's in-memory script cache. The guest index calls the original sidebar
+query directly so a generated include cannot invalidate the compiled pages.
+Every page request still executes ASP and queries SQLite. The full local
+fixture retains the editable includes and compiles scripts on demand.
+
+The public footer preserves LeadBBS's ASP timer and SQL query count.
+Cloudflare's clock can stay fixed during CPU work, so `0.0000` is possible.
+The extra **Worker round trip** and `Server-Timing: forum;dur=…` measure
+elapsed milliseconds from dispatch to receipt of the Durable Object's
+response. This includes internal network time and queueing. It excludes
+the visitor's connection, HTML rewriting and browser rendering.
+
+Run `node measure.mjs https://<demo-host>/` from `cloudflare/` to measure
+the full HTML fetch for each route. The script reports the first request
+separately and the median of three repeats. The first request may hit a
+warm object. CI waits for the deployed version tag on a static asset
+before measuring. Compare runs from the same location when possible, since
+the Durable Object lives in one region and runner locations can change.
+
+These [baseline](https://github.com/leadbbs/leadbbs/actions/runs/50710692757)
+and [precompiled](https://github.com/leadbbs/leadbbs/actions/runs/50711683746)
+samples used separate GitHub runners. All values are milliseconds for the
+HTML response. The index was requested first. The board and topic
+then used the same running object.
+
+| Page | First before | First after | Repeat median before | Repeat median after |
+| --- | ---: | ---: | ---: | ---: |
+| Forum index | 1857 | 1171 | 115 | 146 |
+| Board | 3529 | 134 | 128 | 104 |
+| Topic | 2658 | 146 | 122 | 140 |
+
+The largest gain was on first visits to the board and topic. Repeat
+times varied in both directions. The first index request still spent
+838 ms waiting for the object, including Wasm startup.
 
 ## What remains before production
 
