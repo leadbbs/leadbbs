@@ -224,6 +224,11 @@ fixture too small to fail. A green suite that cannot tell a bug from a fix is no
 
 ## Security notes for a real deployment
 
+- **Upgrading a Linux install from v9.2.1 or earlier?** Check `inc/IncHtm/Bottom_AD.asp`
+  for a script loading `w.cnzz.com/c.php`. Remove that script, keep the include file
+  and any custom footer content, then restart AxonASP. Mini waits for the script
+  before it can finish loading ([issue #1](https://github.com/leadbbs/leadbbs/issues/1)).
+  Fresh installs ship an empty footer include.
 - **Delete `install/`** after installing. It is an unauthenticated web installer.
 - **Delete `test/` and `docs/`.** The release zip already excludes them. `test/browser/helpers/`
   contains loopback-gated SQL and file-read endpoints for the harness — behind a reverse proxy,

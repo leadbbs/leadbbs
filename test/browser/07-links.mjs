@@ -69,25 +69,44 @@ if (await p.locator('input[name="MPass"]').count()) {
   ]);
 }
 
+// Issue #1: Mini can finish sending HTML while a script still blocks DOMContentLoaded.
+// Track the document and outstanding scripts/styles separately. Omit query strings.
+const pending = new Set();
+let mainRequest, documentFinished;
+function track(request) {
+  if (request.isNavigationRequest() && request.frame() === p.mainFrame()) {
+    pending.clear();
+    mainRequest = request;
+    documentFinished = false;
+  }
+  if (['script', 'stylesheet'].includes(request.resourceType())) pending.add(request);
+}
+function finished(request) {
+  if (request === mainRequest) documentFinished = true;
+  pending.delete(request);
+}
+const failedRequest = request => pending.delete(request);
+p.on('request', track);
+p.on('requestfinished', finished);
+p.on('requestfailed', failedRequest);
+
 const urls = new Map();   // url -> seed page that emitted it
 for (const seed of SEEDS) {
-  // Issue #1: mini/Default.asp intermittently hangs to the navigation timeout while every
-  // other page keeps serving. When a seed fails, capture what "navigation failed" never said:
-  // how long it hung, and whether a control URL answered at that same moment -- so a failure
-  // distinguishes "this page hung" (the issue) from "the server is wedged" (§32). One retry:
-  // a hang has never yet struck the same run twice, and a persistent one still fails loudly.
   const t0 = Date.now();
   let resp = await p.goto(B + seed, { waitUntil: 'domcontentloaded' }).catch(() => null);
   let evidence = '';
   if (!resp) {
     const hungMs = Date.now() - t0;
-    const ctl = await p.evaluate(async () => {
-      const t = Date.now();
-      try { const r = await fetch('/Boards.asp', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
-            return `${r.status} in ${Date.now() - t}ms`; }
-      catch { return `no answer in ${Date.now() - t}ms`; }
-    }).catch(() => 'probe unavailable');
-    evidence = `hung ${hungMs}ms; control /Boards.asp -> ${ctl}`;
+    const resources = [...pending].map(r => {
+      const u = new URL(r.url());
+      return u.host + u.pathname;
+    });
+    evidence = `waited ${hungMs}ms, document finished=${!!documentFinished}, pending=${resources.join(',') || 'none'}`;
+    // Use the same cookies without depending on the stalled page's JS event loop.
+    const start = Date.now();
+    const status = await p.request.get(B + '/Boards.asp', { timeout: 8000 })
+      .then(r => r.status()).catch(() => 'no answer');
+    evidence += `, control /Boards.asp -> ${status} in ${Date.now() - start}ms`;
     console.log(`      (${seed} ${evidence}; retrying once)`);
     resp = await p.goto(B + seed, { waitUntil: 'domcontentloaded' }).catch(() => null);
   }
@@ -105,6 +124,9 @@ for (const seed of SEEDS) {
   });
   for (const u of found) if (!urls.has(u)) urls.set(u, seed);
 }
+p.off('request', track);
+p.off('requestfinished', finished);
+p.off('requestfailed', failedRequest);
 rec('crawl harvested links from the live pages', urls.size > 100, `${urls.size} distinct URLs from ${SEEDS.length} seeds`);
 
 const targets = [...urls.keys()].filter(u => !SKIP.test(u));

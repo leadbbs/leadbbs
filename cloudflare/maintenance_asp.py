@@ -88,7 +88,7 @@ If Form_ID=0 Then''').encode()
         return source.encode()
     if path == 'manage/default.asp':
         source = data.decode().replace('file=-３', 'file=-3')
-        source = re.sub(r'(?m)^.*href=<%=NewUrl%>(?:update\.asp|SiteManage/SiteInfo\.asp\?action=MoreSV).*\n', '', source)
+        source = re.sub(r'(?m)^.*href=<%=NewUrl%>update\.asp.*\n', '', source)
         source = _once(source, '直接执行SQL语句', 'SQL 只读查询')
         source = _once(source, '<%If DEF_UsedDataBase = 1 Then%>\n\t\t<div class="item"><a href=<%=NewUrl%>Database/BackupDatabase.asp',
                        '<div class="item"><a href=<%=NewUrl%>Database/TableInfo.asp target="mainFrame">查看表结构</a></div>\n'
