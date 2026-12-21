@@ -1,7 +1,14 @@
-name: Cloudflare staging
+name: Cloudflare Workers
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [staging, demo]
+        default: staging
+        required: true
+        description: Private staging or public read-only demo
   # GitHub only registers manual workflows from the default branch. Allow an
   # explicit staging request on the isolated M7 branch before it is merged.
   push:
@@ -19,14 +26,15 @@ jobs:
     if: >-
       github.repository_id == '1311941781' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[stage] ')))
-    name: Build, deploy and test private staging
+      (github.event_name == 'push' && (startsWith(github.event.head_commit.message, '[stage] ') || startsWith(github.event.head_commit.message, '[demo] '))))
+    name: Build, deploy and test Worker
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
         working-directory: cloudflare
     env:
+      PUBLIC_DEMO: ${{ inputs.target == 'demo' || startsWith(github.event.head_commit.message, '[demo] ') }}
       WRANGLER_SEND_METRICS: 'false'
       WRANGLER_HIDE_BANNER: 'true'
     steps:
@@ -48,8 +56,30 @@ jobs:
         run: npm run check
       - name: Test the sanitized Wrangler bundle in workerd
         run: npm run stage:check
-      - name: Deploy and smoke-test the isolated Worker
+      - name: Verify the public package in a clean Chromium session
+        if: env.PUBLIC_DEMO == 'true'
+        run: |
+          echo "LEADBBS_CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          LEADBBS_CHROMIUM=$(command -v google-chrome) npm run demo:check
+      - name: Deploy the requested Worker
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node stage-deploy.mjs
+        run: |
+          if [[ "$PUBLIC_DEMO" == true ]]; then
+            node stage-deploy.mjs --demo
+          else
+            node stage-deploy.mjs
+          fi
+      - name: Browse the deployed public forum without credentials
+        if: env.PUBLIC_DEMO == 'true'
+        env:
+          DEMO_ORIGIN: ${{ steps.deploy.outputs.url }}
+        run: |
+          for attempt in {1..8}; do
+            if curl --silent --fail --max-time 30 "$DEMO_ORIGIN/" -o /dev/null; then break; fi
+            sleep 4
+          done
+          node demo-browser.mjs "$DEMO_ORIGIN"
+          echo "::notice::Live public forum navigation passed in Chromium."
